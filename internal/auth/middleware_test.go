@@ -593,22 +593,29 @@ func TestWebActivity_OverTheDatabase(t *testing.T) {
 		return Claims{Subject: "sub-" + b, Email: "a@example.test", EmailVerified: true}, nil
 	})
 
-	mw, err := Middleware(Config{
-		Verifier: v, Admins: DenyAll{}, Accounts: NewAccounts(pool, Uncapped{}, log), Log: log,
-		Activity: store.New(pool),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	// serve builds the middleware again: a new instance has an empty gate, as a process that starts later has.
+	serve := func() func() {
+		mw, err := Middleware(Config{
+			Verifier: v, Admins: DenyAll{}, Accounts: NewAccounts(pool, Uncapped{}, log), Log: log,
+			Activity: store.New(pool),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
 
-	mux := http.NewServeMux()
-	mux.Handle("GET /v1/me", mw(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) })))
+		mux := http.NewServeMux()
+		mux.Handle(
+			"GET /v1/me",
+			mw(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) })),
+		)
 
-	do := func() {
-		req := httptest.NewRequestWithContext(context.Background(), "GET", "/v1/me", nil)
-		req.Header.Set("Authorization", "Bearer one")
-		mux.ServeHTTP(httptest.NewRecorder(), req)
+		return func() {
+			req := httptest.NewRequestWithContext(context.Background(), "GET", "/v1/me", nil)
+			req.Header.Set("Authorization", "Bearer one")
+			mux.ServeHTTP(httptest.NewRecorder(), req)
+		}
 	}
+	do := serve()
 
 	stamp := func() (t0 pgtype.Timestamptz) {
 		if qerr := pool.QueryRow(context.Background(), "SELECT last_web_active_at FROM users").Scan(&t0); qerr != nil {
@@ -636,7 +643,7 @@ func TestWebActivity_OverTheDatabase(t *testing.T) {
 		t.Fatal(xerr)
 	}
 
-	do()
+	serve()() // a request after the hour, to an instance whose own gate is open
 
 	if later := stamp(); !later.Time.After(time.Now().Add(-time.Minute)) {
 		t.Fatalf("a request after the hour did not refresh the stamp: %v", later.Time)

@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -37,6 +38,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/store"
+	"github.com/JorgeBoscan/techlatam/internal/usage"
 )
 
 // Explicit server timeouts: gosec flags their absence, and NFR-004 allows
@@ -69,6 +71,12 @@ var requiredSettings = []string{
 	// The API does not start without one, so the admin area is never served without a factor.
 	config.AdminTOTPKeySource,
 }
+
+// settingsSources holds the one settings source of each pool (v1-76). A process has one pool, so one source: every
+// part that reads the active set (admins, the user cap, the pause flag, scoring, the checklist and report cap, the
+// public documents) shares its one cache and its one refresh rule, instead of each asking the database for the set
+// again. Keyed by pool so a test that builds its own pool gets its own source.
+var settingsSources sync.Map // *pgxpool.Pool -> *settings.AuthSource
 
 // parameterReader fetches a decrypted parameter store value; tests pass a fake.
 type parameterReader func(ctx context.Context, name string) (string, error)
@@ -257,7 +265,7 @@ func serviceOptions(cfg *config.Config, pool *pgxpool.Pool) ([]httpapi.ServerOpt
 		pool, jobsSvc, limitsPolicy(cfg),
 		addedjobs.SettingsParsing(pool, validator), validator,
 	)
-	global := settings.NewAuthSource(base.Settings) // the active set's checklist and report cap
+	global := base.Source // the active set's checklist and report cap
 
 	aiRunOpts, err := wireAIRun(base)
 	if err != nil {
@@ -457,14 +465,20 @@ func newAuthn(
 }
 
 // newSettingsSource is the active settings set as the API reads it: admins, the user cap and the pause flag all come
-// from this one cached source.
+// from this one cached source, and so does everything else that reads the set.
 func newSettingsSource(pool *pgxpool.Pool) (*settings.AuthSource, error) {
+	if src, ok := settingsSources.Load(pool); ok {
+		return src.(*settings.AuthSource), nil //nolint:errcheck,forcetypeassert // only this function stores here
+	}
+
 	v, err := schema.New()
 	if err != nil {
 		return nil, errors.New("the settings schemas cannot be loaded")
 	}
 
-	return settings.NewAuthSource(settings.NewStore(pool, v)), nil
+	src, _ := settingsSources.LoadOrStore(pool, settings.NewAuthSource(settings.NewStore(pool, v)))
+
+	return src.(*settings.AuthSource), nil //nolint:errcheck,forcetypeassert // only this function stores here
 }
 
 // authFor picks the verifier, admin source and user cap for AUTH_MODE. Dev login is built only under dev;
@@ -508,7 +522,9 @@ func serve(ctx context.Context, httpServer *http.Server, logger *slog.Logger) er
 	logger.Info("api: shutting down")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
-	if err := httpServer.Shutdown(shutdownCtx); err != nil {
+	err := httpServer.Shutdown(shutdownCtx)
+	usage.Shutdown(shutdownCtx) // the last request is answered: write the buffered usage counts
+	if err != nil {
 		return fmt.Errorf("api: shutdown: %w", err)
 	}
 	return nil

@@ -306,19 +306,23 @@ func TestAdded_ListTimingWith200(t *testing.T) {
 		e.seed(jobSpec{title: "Senior Backend Engineer", summary: "Go and Postgres on AWS"})
 	}
 
+	// Newest first, and the added jobs are newer than every shared one: the first page is then all added jobs, however
+	// the ties of a score would fall (an id breaks them, and ids are random).
+	newest := Query{Sort: SortNewest}
+
 	// measure warms the pool, then returns the median of 5 List calls and the queries one warm call runs.
 	measure := func() (time.Duration, int64) {
-		e.list(Query{})
+		e.list(newest)
 
 		before := counter.n.Load()
-		e.list(Query{})
+		e.list(newest)
 		queries := counter.n.Load() - before
 
 		times := make([]time.Duration, 5)
 
 		for i := range times {
 			start := time.Now()
-			e.list(Query{})
+			e.list(newest)
 
 			times[i] = time.Since(start)
 		}
@@ -331,16 +335,18 @@ func TestAdded_ListTimingWith200(t *testing.T) {
 	without, queriesWithout := measure()
 
 	for range 200 {
-		e.addJob(e.user, addedSpec{title: "Senior Backend Engineer", notes: "Go"})
+		e.addJob(e.user, addedSpec{title: "Senior Backend Engineer", notes: "Go", createdAt: time.Now().Add(time.Hour)})
 	}
 
 	with, queriesWith := measure()
 	t.Logf("List with 20 shared jobs: median %v, %d queries; with 200 added jobs on top: median %v, %d queries (+%v)",
 		without, queriesWithout, with, queriesWith, with-without)
 
-	if queriesWith != queriesWithout {
+	// With 200 added jobs the first page holds no shared job, so it skips the one details query (T019): exactly one
+	// fewer, and no query per added job.
+	if queriesWith != queriesWithout-1 {
 		t.Errorf(
-			"List runs %d queries with 0 added jobs and %d with 200: a query per added job",
+			"List runs %d queries with 0 added jobs and %d with 200, want exactly one fewer (no details query)",
 			queriesWithout,
 			queriesWith,
 		)

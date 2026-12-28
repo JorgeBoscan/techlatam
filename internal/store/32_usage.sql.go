@@ -56,6 +56,41 @@ func (q *Queries) IncrementCounters(ctx context.Context, arg IncrementCountersPa
 	return err
 }
 
+const incrementCountersBatch = `-- name: IncrementCountersBatch :exec
+INSERT INTO metrics_daily (date, metric, value)
+SELECT d.day, m.metric, sum(c.n)
+FROM unnest($1::uuid[]) WITH ORDINALITY AS u(user_id, i)
+JOIN unnest($2::text[]) WITH ORDINALITY AS m(metric, i) USING (i)
+JOIN unnest($3::int[]) WITH ORDINALITY AS c(n, i) USING (i)
+JOIN unnest($4::date[]) WITH ORDINALITY AS d(day, i) USING (i)
+WHERE u.user_id IS NULL
+   OR NOT EXISTS (SELECT 1 FROM users WHERE id = u.user_id AND lower(email) = ANY($5::text[]))
+GROUP BY d.day, m.metric
+ON CONFLICT (date, metric) DO UPDATE SET value = metrics_daily.value + EXCLUDED.value
+`
+
+type IncrementCountersBatchParams struct {
+	Users    []pgtype.UUID `db:"users" json:"users"`
+	Metrics  []string      `db:"metrics" json:"metrics"`
+	Counts   []int32       `db:"counts" json:"counts"`
+	Days     []pgtype.Date `db:"days" json:"days"`
+	Excluded []string      `db:"excluded" json:"excluded"`
+}
+
+// IncrementCounters for many requests at once (v1-76): the buffered counts of one process, each as (account or null,
+// metric, count, UTC day of the request). An excluded account is left out in this same statement, by the list given
+// now, exactly as IncrementCounters leaves it out; no account is stored, and one row per day and metric is added.
+func (q *Queries) IncrementCountersBatch(ctx context.Context, arg IncrementCountersBatchParams) error {
+	_, err := q.db.Exec(ctx, incrementCountersBatch,
+		arg.Users,
+		arg.Metrics,
+		arg.Counts,
+		arg.Days,
+		arg.Excluded,
+	)
+	return err
+}
+
 const setDailyMetric = `-- name: SetDailyMetric :exec
 INSERT INTO metrics_daily (date, metric, value)
 VALUES ($1::date, $2::text, $3::float8)

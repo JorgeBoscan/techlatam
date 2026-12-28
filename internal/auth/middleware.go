@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
@@ -80,6 +81,7 @@ type authenticator struct {
 	public   map[string]bool
 	log      *slog.Logger
 	activity WebActivity // optional
+	touched  *stampGate  // a stamp is sent at most once per webActivityGate per account in this process
 }
 
 // Middleware turns a bearer token into an Identity in the request context, or
@@ -93,6 +95,7 @@ func Middleware(cfg Config) (func(http.Handler) http.Handler, error) {
 
 	a := newAuthenticator(cfg.Verifier, cfg.Admins, cfg.Accounts, cfg.Public, cfg.Log)
 	a.activity = cfg.Activity
+	a.touched = newStampGate(webActivityGate, time.Now)
 
 	return a.middleware, nil
 }
@@ -110,7 +113,7 @@ func (a *authenticator) middleware(next http.Handler) http.Handler {
 			return
 		}
 
-		id, ok := a.authenticate(w, r)
+		id, user, ok := a.authenticate(w, r)
 		if !ok {
 			return
 		}
@@ -120,33 +123,44 @@ func (a *authenticator) middleware(next http.Handler) http.Handler {
 		}
 
 		a.touchWebActivity(r.Context(), id)
-		next.ServeHTTP(w, r.WithContext(WithIdentity(r.Context(), id)))
+
+		ctx := WithIdentity(r.Context(), id)
+		if !id.Deleted {
+			ctx = WithUser(ctx, user)
+		}
+
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
 // touchWebActivity stamps a website session's account. Only a session counts: a personal access token is MCP
 // activity (api_tokens.last_used_at), and a deleted account has nothing to stamp. A failure is a warning with no
 // user and no claim in it, and never fails the request.
-// ponytail: one conditional UPDATE per request (it writes at most once an hour); batch it if the round trip shows.
+// The statement writes at most once an hour; the gate keeps a busy session from sending it on every request.
 func (a *authenticator) touchWebActivity(ctx context.Context, id Identity) {
 	if a.activity == nil || id.Method != MethodSession || id.Deleted {
 		return
 	}
 
+	if !a.touched.allow(id.UserID) {
+		return
+	}
+
 	if err := a.activity.TouchWebActivity(ctx, toPG(id.UserID)); err != nil {
+		a.touched.forget(id.UserID)
 		a.log.WarnContext(ctx, "web activity not recorded")
 	}
 }
 
-// authenticate writes the refusal itself and returns false when it fails.
-func (a *authenticator) authenticate(w http.ResponseWriter, r *http.Request) (Identity, bool) {
+// authenticate writes the refusal itself and returns false when it fails. The users row it read comes back too.
+func (a *authenticator) authenticate(w http.ResponseWriter, r *http.Request) (Identity, store.User, bool) {
 	ctx := r.Context()
 
 	token, ok := bearerToken(r.Header.Get("Authorization"))
 	if !ok {
 		unauthorized(w)
 
-		return Identity{}, false
+		return Identity{}, store.User{}, false
 	}
 
 	claims, err := a.verifier.Verify(ctx, token)
@@ -161,19 +175,20 @@ func (a *authenticator) authenticate(w http.ResponseWriter, r *http.Request) (Id
 			unauthorized(w)
 		}
 
-		return Identity{}, false
+		return Identity{}, store.User{}, false
 	}
 
 	u, err := a.accounts.Resolve(ctx, claims)
 	if errors.Is(err, ErrAccountDeleted) && r.Pattern == deleteMePattern {
 		// The data is gone; the caller is retrying the identity step. No UserID, no admin, no email.
-		return Identity{Subject: claims.Subject, Username: claims.Username, Method: MethodSession, Deleted: true}, true
+		return Identity{Subject: claims.Subject, Username: claims.Username, Method: MethodSession, Deleted: true},
+			store.User{}, true
 	}
 
 	if err != nil {
 		a.refuseAccount(w, r, err)
 
-		return Identity{}, false
+		return Identity{}, store.User{}, false
 	}
 
 	return Identity{
@@ -186,7 +201,7 @@ func (a *authenticator) authenticate(w http.ResponseWriter, r *http.Request) (Id
 		Method:      MethodSession,
 		Admin:       a.isAdmin(ctx, claims),
 		Status:      Status(u.Status),
-	}, true
+	}, u, true
 }
 
 func (a *authenticator) refuseAccount(w http.ResponseWriter, r *http.Request, err error) {

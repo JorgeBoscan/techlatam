@@ -41,6 +41,8 @@ SET cv_json = EXCLUDED.cv_json,
 INSERT INTO profile_history (id, user_id, cv_json, schema_version)
 VALUES ($1, $2, $3, $4);
 
+-- Production no longer calls ListRankableJobs: the job list reads the shared part once per change
+-- (43_rankable_shared.sql, v1-76). It stays as the oracle of the equivalence test in internal/jobs.
 -- ListRankableJobs returns every open job that has been parsed, with what the scorer reads and the signed-in
 -- user's own state for it. A job with no parse (null rules_version) is left out: nothing to rank. The company is
 -- null for a job-board posting, the title and summary can be null; all three come back as text. has_user_row

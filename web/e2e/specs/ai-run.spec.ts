@@ -264,16 +264,18 @@ const CONTRAST_CASES = [
 
 for (const { name, colorScheme, storedTheme, dark } of CONTRAST_CASES) {
   test(`reduced motion, ${name}: the still active bar is at least 3:1 from the done bar`, async ({ page }) => {
-    if (storedTheme) {
-      await page.addInitScript((value: string) => {
-        window.localStorage.setItem("tl.theme", value);
-      }, storedTheme);
-    }
     await page.emulateMedia({ reducedMotion: "reduce", colorScheme });
     // A run with a CV: the tracker has a Reading CV step to be done (a reload mid-run has the ranking step alone, v1-28).
     await scenario(page, "slowCv");
     await page.goto("/en/ai-run");
-    if (storedTheme === "dark") await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    if (storedTheme && storedTheme !== colorScheme) {
+      // A signed-in account's theme wins over a stored one (ARCHITECTURE §12) and the stand-in's account is on System, so
+      // the choice is made the way a person makes it: the header toggle flips what is showing, stores it and saves it to
+      // the account, and the two then agree. (A stored choice equal to the system's needs no click: System shows it.)
+      await page.getByRole("button", { name: "Switch light or dark theme" }).locator("visible=true").click();
+      await expect(page.locator("html")).toHaveClass(storedTheme === "dark" ? /\bdark\b/ : /\blight\b/);
+      expect(await page.evaluate(() => window.localStorage.getItem("tl.theme"))).toBe(storedTheme);
+    }
     await page.getByLabel("Choose a file or drop it here").setInputFiles(CV);
     await page.getByRole("button", { name: "Run this month's AI ranking" }).click();
     const progress = page.getByTestId("ai-run-progress");

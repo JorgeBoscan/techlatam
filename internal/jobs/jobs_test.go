@@ -128,6 +128,7 @@ func newEnvWith(t *testing.T, tracer pgx.QueryTracer) *env {
 	e := &env{t: t, pool: pool, user: uuid.New(), company: uuid.New()}
 	e.profile = profile.NewService(pool, v, 30*24*time.Hour, 24*time.Hour)
 	e.svc = NewService(store.New(pool), e.profile, FixedScoring(ranker))
+	e.svc.cacheNow = steppingClock() // no cache window holds by default: a test seeds between two lists
 
 	e.exec("INSERT INTO users (id, email) VALUES ($1, $2)", e.user, "u@example.test")
 	e.exec("INSERT INTO companies (id, name, source, board) VALUES ($1, 'Acme', 'greenhouse', 'acme')", e.company)
@@ -744,4 +745,13 @@ func TestList_OnSiteSpelledOnSiteMatchesAnOnsiteJob(t *testing.T) {
 			t.Errorf("the on-site job is not ranked as a match: %+v", it.Analysis)
 		}
 	}
+}
+
+// steppingClock is a cache clock that reads a minute later every time, so no TTL (markTTL, dataTTL) ever holds.
+func steppingClock() func() time.Time {
+	var n atomic.Int64
+
+	base := time.Now()
+
+	return func() time.Time { return base.Add(time.Duration(n.Add(1)) * time.Minute) }
 }

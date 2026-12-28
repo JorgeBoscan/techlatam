@@ -43,8 +43,9 @@ var tokenStatus = map[Status]bool{StatusActive: true, StatusWaitlist: true, Stat
 
 // Tokens creates, lists, revokes and verifies personal access tokens. Only a SHA-256 hash is ever stored.
 type Tokens struct {
-	q   *store.Queries
-	now func() time.Time
+	q       *store.Queries
+	now     func() time.Time
+	touched *stampGate // last_used_at is stamped at most once per tokenTouchGate per token in this process
 }
 
 // CreatedToken is a new token. Token is the plaintext: it exists here once and is never stored.
@@ -68,7 +69,9 @@ type TokenInfo struct {
 func BearerFromHeader(header string) (string, bool) { return bearerToken(header) }
 
 // NewTokens builds a Tokens over the store.
-func NewTokens(q *store.Queries) *Tokens { return &Tokens{q: q, now: time.Now} }
+func NewTokens(q *store.Queries) *Tokens {
+	return &Tokens{q: q, now: time.Now, touched: newStampGate(tokenTouchGate, time.Now)}
+}
 
 // NewToken returns a new random token and its hash.
 func NewToken() (plaintext, hash string, err error) {
@@ -183,7 +186,11 @@ func (t *Tokens) Verify(ctx context.Context, bearer string) (Identity, error) {
 	}
 
 	// A failed touch must not refuse a valid token: last_used_at is a convenience for the owner.
-	_ = t.q.TouchToken(ctx, row.ID)
+	if id := toUUID(row.ID); t.touched.allow(id) {
+		if t.q.TouchToken(ctx, row.ID) != nil {
+			t.touched.forget(id)
+		}
+	}
 
 	return Identity{
 		UserID:  toUUID(row.UserID),

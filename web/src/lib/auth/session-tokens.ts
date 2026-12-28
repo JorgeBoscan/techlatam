@@ -36,6 +36,8 @@ export interface TokenSet {
 }
 
 let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+/** Wall-clock end of the in-memory ID token: a timer can fire late (a slept laptop, a suspended tab), so it alone proves nothing. */
+let tokenValidUntil = 0;
 let restoring: Promise<void> | undefined;
 let onSessionLost: (() => void) | undefined;
 /** The refresh token this tab's ID token came from: what "the token this tab used" means when the store changed. */
@@ -102,6 +104,7 @@ export function adopt(tokens: TokenSet): void {
     localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refresh_token);
     usedRefreshToken = tokens.refresh_token;
   }
+  tokenValidUntil = Date.now() + tokens.expires_in * 1000;
   scheduleRefresh(tokens.expires_in);
 }
 
@@ -121,6 +124,7 @@ function forget(): void {
   clearTimeout(refreshTimer);
   refreshTimer = undefined;
   usedRefreshToken = undefined;
+  tokenValidUntil = 0;
   setSessionToken(undefined);
 }
 
@@ -197,8 +201,13 @@ export function recoverFromUnauthorized(): Promise<boolean> {
   return adopting;
 }
 
-/** App start: with a refresh token stored, gets a fresh ID token before the first API call. Safe to call twice. */
+/**
+ * App start: with a refresh token stored, gets a fresh ID token before the first API call. Safe to call twice. Moving
+ * between public and app pages remounts the provider with the in-memory token still valid and its renewal scheduled
+ * (`refreshTimer`, and the wall clock still short of the renewal lead): that needs no token request.
+ */
 export function restore(): Promise<void> {
+  if (refreshTimer !== undefined && Date.now() < tokenValidUntil - REFRESH_LEAD_MS) return Promise.resolve();
   restoring ??= refresh().finally(() => {
     restoring = undefined;
   });

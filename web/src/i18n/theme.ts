@@ -3,7 +3,7 @@ import { useContext } from "react";
 
 import { apiClient } from "@/lib/api-client";
 import { keys } from "@/lib/queries/keys";
-import type { operations } from "@/types/api";
+import type { components, operations } from "@/types/api";
 
 const STORAGE_KEY = "tl.theme";
 
@@ -46,13 +46,11 @@ export function storeTheme(preference: ThemePreference): void {
 
 // ---------------------------------------------------------------------------
 // WP22 — the account step, mirroring locale-env.ts's useAccountLocale (see
-// its comments for why a hook rather than a bare function, why its own
-// `keys.me.settings()` cache entry rather than sharing `useSession`'s,
-// and why `GET /v1/me/settings`'s missing mock handler is flagged
-// rather than routed around).
+// its comments for why a hook rather than a bare function and why the read
+// is the cached `GET /v1/me` rather than `GET /v1/me/settings`, v1-76).
 // ---------------------------------------------------------------------------
 
-type Session = operations["getMySettings"]["responses"][200]["content"]["application/json"];
+type Session = components["schemas"]["Session"];
 type SettingsBody = operations["patchMySettings"]["requestBody"]["content"]["application/json"];
 
 /** Same role as locale-env.ts's `NO_PROVIDER_CLIENT`: never fetches, just satisfies the hook contract on a public page with no `QueryClientProvider`. */
@@ -77,43 +75,30 @@ export interface AccountThemeState {
 }
 
 /**
- * Reads `users.theme` for a signed-in user and exposes the write call
- * (`PATCH /v1/me/settings`). Own key, `keys.me.settings()`, not
- * `useSession`'s `keys.me.session()` — see locale-env.ts's
- * `useAccountLocale` for why (review cycle 1, finding 2).
+ * Reads the account's theme from the cached `GET /v1/me` (`useSession`'s cache entry; maintainer decision 2026-12-26,
+ * v1-76) and exposes the write call (`PATCH /v1/me/settings`). See locale-env.ts's `useAccountLocale`.
  */
 export function useAccountTheme(): AccountThemeState {
   const ambientClient = useContext(QueryClientContext);
   const hasAccount = ambientClient !== undefined;
   const client = ambientClient ?? NO_PROVIDER_CLIENT;
 
-  const sessionQuery = useQuery<Session>(
-    {
-      queryKey: keys.me.settings(),
-      queryFn: () => apiClient.request("/v1/me/settings", "get"),
-      enabled: hasAccount,
-      staleTime: 30_000,
-      // See locale-env.ts's useAccountLocale: the missing GET mock
-      // handler means a cache miss always errors, so this does not
-      // retry it. A failed read must never read as "the account has
-      // none" — see `canAdopt` above.
-      retry: false,
-    },
-    client,
-  );
+  // `enabled: false` and no fetcher: this only observes the entry `useSession` fills; it never sends a request of its
+  // own. It must not import that fetcher (`queries/me.ts`): the public header mounts these hooks, and the API client
+  // and the token code would land in every public page's first-load bundle.
+  const sessionQuery = useQuery<Session>({ queryKey: keys.me.session(), enabled: false }, client);
 
   const mutation = useMutation<Session, Error, SettingsBody>(
     {
       mutationFn: (body) => apiClient.request("/v1/me/settings", "patch", { body }),
       onSuccess: (data) => {
-        client.setQueryData(keys.me.settings(), data);
         client.setQueryData(keys.me.session(), data);
       },
     },
     client,
   );
 
-  const rawTheme = sessionQuery.data?.theme;
+  const rawTheme: string | undefined = sessionQuery.data?.theme;
   return {
     accountTheme: toThemePreference(rawTheme),
     canAdopt: hasAccount && sessionQuery.isSuccess && rawTheme === undefined,

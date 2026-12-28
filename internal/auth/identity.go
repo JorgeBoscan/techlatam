@@ -8,6 +8,8 @@ import (
 	"log/slog"
 
 	"github.com/google/uuid"
+
+	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
 const redactedIdentity = "Identity{redacted}"
@@ -64,6 +66,8 @@ type Identity struct {
 // ctxKey is unexported so no other package can forge an identity.
 type ctxKey struct{}
 
+type userKey struct{}
+
 // WithIdentity stores id in the context. Admin, SessionID and DisplayName are cleared unless the identity came from a
 // session, so a personal token can never be admin, borrow a session's verification or carry a person's name.
 func WithIdentity(ctx context.Context, id Identity) context.Context {
@@ -74,6 +78,19 @@ func WithIdentity(ctx context.Context, id Identity) context.Context {
 	}
 
 	return context.WithValue(ctx, ctxKey{}, id)
+}
+
+// WithUser carries the users row sign-in read for this request, so a handler that needs the same row does not read it
+// again (v1-76). It lives only as long as the request and holds the caller's own row.
+func WithUser(ctx context.Context, u store.User) context.Context {
+	return context.WithValue(ctx, userKey{}, u)
+}
+
+// UserFrom returns the row stored by WithUser.
+func UserFrom(ctx context.Context) (store.User, bool) {
+	u, ok := ctx.Value(userKey{}).(store.User)
+
+	return u, ok
 }
 
 // FromContext returns the identity stored by WithIdentity.

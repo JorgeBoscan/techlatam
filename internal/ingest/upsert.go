@@ -212,14 +212,18 @@ func preparePosting(
 // false, nil) rather than an error -- "no row yet" is the normal case for a
 // posting never seen before, not a failure.
 func lookupExisting(ctx context.Context, q *store.Queries, rawURL string) (store.Job, bool, error) {
-	existing, err := q.GetJobByURL(ctx, rawURL)
+	row, err := q.GetJobForUpsertByURL(ctx, rawURL)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return store.Job{}, false, nil
 		}
 		return store.Job{}, false, fmt.Errorf("ingest: upsert %s: read existing: %w", rawURL, err)
 	}
-	return existing, true, nil
+	// only the columns the decision reads; the rest of the row stays in the database
+	return store.Job{
+		ID: row.ID, CompanyID: row.CompanyID, Source: row.Source, Url: row.Url, ContentHash: row.ContentHash,
+		Status: row.Status, PostedAt: row.PostedAt, SkipReason: row.SkipReason, SettingsSetID: row.SettingsSetID,
+	}, true, nil
 }
 
 // isUnchanged reports whether existing is open with a fingerprint matching

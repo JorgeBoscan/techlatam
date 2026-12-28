@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -90,6 +91,11 @@ var requiredSettings = []string{
 	"MCP_PORT", "MCP_URL", "API_URL", "AUTH_MODE", config.DatabaseSource,
 	"PROFILE_CV_COOLDOWN_DAYS", "PROFILE_CORRECTION_WINDOW_HOURS",
 }
+
+// settingsSources holds the one settings source of each pool (v1-76). A process has one pool, so one source: the pause
+// flag, the usage exclusion list, the admin list, scoring and the checklist and report cap share its one cache and its
+// one refresh rule, instead of each asking the database for the set again. Keyed by pool so a test gets its own.
+var settingsSources sync.Map // *pgxpool.Pool -> *settings.AuthSource
 
 // parameterReader fetches a decrypted parameter store value; tests pass a fake.
 type parameterReader func(ctx context.Context, name string) (string, error)
@@ -169,13 +175,29 @@ func logListening(logger *slog.Logger, cfg *config.Config, listener net.Listener
 	)
 }
 
+// settingsSource is the pool's one source of the active settings set.
+func settingsSource(pool *pgxpool.Pool) (*settings.AuthSource, error) {
+	if src, ok := settingsSources.Load(pool); ok {
+		return src.(*settings.AuthSource), nil //nolint:errcheck,forcetypeassert // only this function stores here
+	}
+
+	v, err := schema.New()
+	if err != nil {
+		return nil, errors.New("the settings schemas cannot be loaded")
+	}
+
+	src, _ := settingsSources.LoadOrStore(pool, settings.NewAuthSource(settings.NewStore(pool, v)))
+
+	return src.(*settings.AuthSource), nil //nolint:errcheck,forcetypeassert // only this function stores here
+}
+
 // newPauseSource is the service pause as the MCP server reads it (ARCHITECTURE §16): the manual flag of the active
 // settings set, read the way the API reads it, or an open cost-ceiling trip. The trip is read from its stored state
 // only: this server has no spend source, so it makes no Budgets call and never writes a trip (the API decides).
 func newPauseSource(pool *pgxpool.Pool, logger *slog.Logger) (func(context.Context) bool, error) {
-	v, err := schema.New()
+	src, err := settingsSource(pool)
 	if err != nil {
-		return nil, errors.New("the settings schemas cannot be loaded")
+		return nil, err
 	}
 
 	ceil, err := ceiling.New(ceiling.Config{Pool: pool, StateTTL: pauseStateTTL, Log: logger})
@@ -183,7 +205,7 @@ func newPauseSource(pool *pgxpool.Pool, logger *slog.Logger) (func(context.Conte
 		return nil, err
 	}
 
-	manual := settings.NewAuthSource(settings.NewStore(pool, v)).Paused
+	manual := src.Paused
 
 	return func(ctx context.Context) bool { return manual(ctx) || ceil.Paused(ctx) }, nil
 }
@@ -250,19 +272,18 @@ func httpServerCounting(
 // cannot be loaded: nothing is counted rather than counted without the list.
 func newUsageCounter(cfg *config.Config, pool *pgxpool.Pool, logger *slog.Logger) *usage.Counter {
 	if cfg.AuthMode == config.AuthModeDev {
-		return usage.NewCounter(store.New(pool), usage.ExcludedFrom(nil, auth.DevAdminEmail), logger)
+		return usage.NewBufferedCounter(
+			store.New(pool), usage.ExcludedFrom(nil, auth.DevAdminEmail), logger, usage.FlushEvery)
 	}
 
-	v, err := schema.New()
+	src, err := settingsSource(pool)
 	if err != nil {
 		logger.Error("mcp: usage counting is off: the settings schemas cannot be loaded")
 
 		return nil
 	}
 
-	src := settings.NewAuthSource(settings.NewStore(pool, v))
-
-	return usage.NewCounter(store.New(pool), usage.ExcludedFrom(src), logger)
+	return usage.NewBufferedCounter(store.New(pool), usage.ExcludedFrom(src), logger, usage.FlushEvery)
 }
 
 // newAdminCheck is the admin rule of the one admin tool: an OAuth connection of an account whose stored email the
@@ -272,14 +293,14 @@ func newAdminCheck(cfg *config.Config, pool *pgxpool.Pool, logger *slog.Logger) 
 	var admins auth.AdminSource = auth.NewEmailAdmins(auth.DevAdminEmail)
 
 	if cfg.AuthMode != config.AuthModeDev {
-		v, err := schema.New()
+		src, err := settingsSource(pool)
 		if err != nil {
 			logger.Error("mcp: the admin tools are off: the settings schemas cannot be loaded")
 
 			return nil
 		}
 
-		admins = settings.NewAuthSource(settings.NewStore(pool, v))
+		admins = src
 	}
 
 	q := store.New(pool)
@@ -330,7 +351,12 @@ func newServices(cfg *config.Config, pool *pgxpool.Pool) (*mcpserver.Services, e
 		return nil, fmt.Errorf("schemas: %w", err)
 	}
 
-	scoring := settings.NewScoring(settings.NewStore(pool, validator))
+	src, err := settingsSource(pool)
+	if err != nil {
+		return nil, err
+	}
+
+	scoring := settings.NewScoringFrom(src)
 	ranker := scoring.Config
 
 	profiles := profile.NewService(
@@ -345,7 +371,7 @@ func newServices(cfg *config.Config, pool *pgxpool.Pool) (*mcpserver.Services, e
 		WithRateLimits(cfg.APICallsPerMinute, cfg.MCPCallsPerHour, cfg.MCPJobsPerDay).
 		WithUserMCPLimits(cfg.MCPCallsPerHourPerUser, cfg.MCPJobsPerDayPerUser)
 	added := addedjobs.New(pool, jobsSvc, policy, addedjobs.SettingsParsing(pool, validator), validator)
-	global := settings.NewAuthSource(settings.NewStore(pool, validator)) // the active set's checklist and report cap
+	global := src // the active set's checklist and report cap
 
 	return &mcpserver.Services{
 		Profiles: profiles, Jobs: jobsSvc, AddedJobs: added, Schemas: validator,
@@ -373,7 +399,9 @@ func serve(ctx context.Context, logger *slog.Logger, srv *http.Server, listener 
 		logger.Info("mcp: shutting down")
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer cancel()
-		if err := srv.Shutdown(shutdownCtx); err != nil {
+		err := srv.Shutdown(shutdownCtx)
+		usage.Shutdown(shutdownCtx) // the last request is answered: write the buffered usage counts
+		if err != nil {
 			return fmt.Errorf("graceful shutdown: %w", err)
 		}
 		return nil

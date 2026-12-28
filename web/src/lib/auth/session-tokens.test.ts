@@ -148,6 +148,31 @@ describe("restore", () => {
     expect(setSessionToken).toHaveBeenCalledWith("id-9");
   });
 
+  it("sends no token request when a valid token with its renewal scheduled is already held (public to app page)", async () => {
+    adopt({ id_token: "id-1", refresh_token: "refresh-1", expires_in: 3600 });
+    await restore();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("refreshes when the timer is still set but the ID token has expired (a slept laptop, a suspended tab)", async () => {
+    vi.setSystemTime(new Date("2026-12-26T10:00:00Z"));
+    adopt({ id_token: "id-1", refresh_token: "refresh-1", expires_in: 3600 });
+    vi.setSystemTime(new Date("2026-12-26T12:00:00Z")); // timers not run: the renewal never fired
+    fetchMock.mockResolvedValue(tokenResponse({ id_token: "id-2", expires_in: 3600 }));
+    await restore();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(lastBody().get("grant_type")).toBe("refresh_token");
+  });
+
+  it("refreshes again once the session was cleared (no timer left)", async () => {
+    adopt({ id_token: "id-1", refresh_token: "refresh-1", expires_in: 3600 });
+    clear();
+    localStorage.setItem(REFRESH_KEY, "refresh-2");
+    fetchMock.mockResolvedValue(tokenResponse({ id_token: "id-2", expires_in: 3600 }));
+    await restore();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("runs one refresh for two calls made together", async () => {
     localStorage.setItem(REFRESH_KEY, "refresh-1");
     fetchMock.mockResolvedValue(tokenResponse({ id_token: "id-9", expires_in: 3600 }));

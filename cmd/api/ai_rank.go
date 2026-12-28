@@ -12,7 +12,6 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/platform/invoke"
 	"github.com/JorgeBoscan/techlatam/internal/platform/openrouter"
 	"github.com/JorgeBoscan/techlatam/internal/platform/secrets"
-	"github.com/JorgeBoscan/techlatam/internal/settings"
 )
 
 // localRunGrace is how long past the two ranking calls a ranking started in this process may run.
@@ -68,7 +67,7 @@ func buildRank(base Base) *rank.Service {
 		Queries:     base.Queries,
 		LLM:         openrouter.New(sec.AIProviderAPIKey),
 		Secrets:     sec,
-		Settings:    pausedSettings{Settings: settings.NewAuthSource(base.Settings), trip: trip},
+		Settings:    pausedSettings{Settings: base.Source, trip: trip},
 		Budget:      budgetOrSpent(budget),
 		Matches:     base.Jobs,
 		Profiles:    base.Profiles,

@@ -167,6 +167,43 @@ func (q *Queries) GetJobByURL(ctx context.Context, url string) (Job, error) {
 	return i, err
 }
 
+const getJobForUpsertByURL = `-- name: GetJobForUpsertByURL :one
+SELECT id, company_id, source, url, content_hash, status, posted_at, skip_reason, settings_set_id
+FROM jobs
+WHERE url = $1
+`
+
+type GetJobForUpsertByURLRow struct {
+	ID            pgtype.UUID        `db:"id" json:"id"`
+	CompanyID     pgtype.UUID        `db:"company_id" json:"company_id"`
+	Source        string             `db:"source" json:"source"`
+	Url           string             `db:"url" json:"url"`
+	ContentHash   pgtype.Text        `db:"content_hash" json:"content_hash"`
+	Status        string             `db:"status" json:"status"`
+	PostedAt      pgtype.Timestamptz `db:"posted_at" json:"posted_at"`
+	SkipReason    []byte             `db:"skip_reason" json:"skip_reason"`
+	SettingsSetID pgtype.UUID        `db:"settings_set_id" json:"settings_set_id"`
+}
+
+// GetJobForUpsertByURL is GetJobByURL with only the columns an upsert decides on: the title, the summary, the
+// application questions and the other text stay in the database (v1-76: an unchanged run read them for every job).
+func (q *Queries) GetJobForUpsertByURL(ctx context.Context, url string) (GetJobForUpsertByURLRow, error) {
+	row := q.db.QueryRow(ctx, getJobForUpsertByURL, url)
+	var i GetJobForUpsertByURLRow
+	err := row.Scan(
+		&i.ID,
+		&i.CompanyID,
+		&i.Source,
+		&i.Url,
+		&i.ContentHash,
+		&i.Status,
+		&i.PostedAt,
+		&i.SkipReason,
+		&i.SettingsSetID,
+	)
+	return i, err
+}
+
 const getJobRulesVersion = `-- name: GetJobRulesVersion :one
 SELECT rules_version
 FROM job_features

@@ -35,3 +35,29 @@ func (q *Queries) GrantTraceRoot(ctx context.Context, arg GrantTraceRootParams) 
 	err := row.Scan(&roots)
 	return roots, err
 }
+
+const grantTraceRootBlock = `-- name: GrantTraceRootBlock :one
+INSERT INTO trace_budget (month, roots)
+SELECT $1::date, $2::int
+WHERE $2::int <= $3::int
+ON CONFLICT (month) DO UPDATE SET roots = trace_budget.roots + $2::int
+WHERE trace_budget.roots + $2::int <= $3::int
+RETURNING roots
+`
+
+type GrantTraceRootBlockParams struct {
+	Month pgtype.Date `db:"month" json:"month"`
+	Block int32       `db:"block" json:"block"`
+	Cap   int32       `db:"cap" json:"cap"`
+}
+
+// v1-76: one atomic grant of a whole block of roots, so a process asks the database once per block instead of once
+// per root. A block is given only when all of it fits under the cap (the same WHERE that makes concurrent grants stop
+// exactly at the cap), so the cap is never exceeded; with fewer than a block left no row comes back and the caller
+// takes the rest one at a time with GrantTraceRoot.
+func (q *Queries) GrantTraceRootBlock(ctx context.Context, arg GrantTraceRootBlockParams) (int32, error) {
+	row := q.db.QueryRow(ctx, grantTraceRootBlock, arg.Month, arg.Block, arg.Cap)
+	var roots int32
+	err := row.Scan(&roots)
+	return roots, err
+}

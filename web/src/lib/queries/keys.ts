@@ -96,20 +96,13 @@ export const keys = {
     request: (id: string) => ["oauth", "request", id] as const,
   },
   me: {
-    session: () => ["me", "session"] as const,
     /**
-     * `GET /v1/me/settings` (WP22's account locale/theme read), kept
-     * deliberately separate from `session()` even though both return
-     * the same `Session` shape: binding a second `queryFn` to
-     * `session()`'s key made that key's shared query state (fetched by
-     * `useSession`, `queries/me.ts`) go to `error` whenever the
-     * settings read failed, taking the whole signed-in shell's session
-     * down with it (WP22 review cycle 1, finding 2). One key per
-     * endpoint; `useAccountLocale`/`useAccountTheme` additionally
-     * write a successful write-mutation's response into `session()`
-     * too, matching what `GET /v1/me` would have returned.
+     * `GET /v1/me`. Besides the shell's session, it is where the account locale and theme are read from
+     * (`useAccountLocale`/`useAccountTheme`, maintainer decision 2026-12-26, v1-76; the earlier "those hooks never
+     * read `/v1/me`" rule is lifted): there is no `GET /v1/me/settings` read on page load, and a successful settings
+     * write puts its response (the same `Session`) here.
      */
-    settings: () => ["me", "settings"] as const,
+    session: () => ["me", "session"] as const,
     profile: () => ["me", "profile"] as const,
     preferences: () => ["me", "preferences"] as const,
     tokens: () => ["me", "tokens"] as const,

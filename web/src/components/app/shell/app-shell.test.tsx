@@ -7,11 +7,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AppSession, SessionContextValue } from "@/components/providers/session-provider";
 import { SessionContext } from "@/components/providers/session-provider";
-import { ApiError } from "@/lib/api-client";
+import { apiClient, ApiError } from "@/lib/api-client";
 import { SESSIONS } from "@/lib/api-mock/fixtures/users";
+import { markSignedIn } from "@/lib/auth/landing";
+import { keys } from "@/lib/queries/keys";
+import type { components } from "@/types/api";
 
 import { AppShell } from "./app-shell";
 import { drawerMenuLinks } from "./nav-items";
+
+type Session = components["schemas"]["Session"];
 
 const route = vi.hoisted(() => ({ pathname: "/en/today" }));
 
@@ -210,5 +215,61 @@ describe("AppShell when the service is paused (503 service_paused)", () => {
     await failWith(new ApiError(503, "unavailable", "down"));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(replace).not.toHaveBeenCalled();
+  });
+});
+
+// v1-76: the sign-in landing reads the stored profile only for an account whose profile is incomplete.
+describe("AppShell sign-in landing and the profile read", () => {
+  let replace: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    replace = vi.fn();
+    vi.stubGlobal("location", { replace });
+    markSignedIn();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    window.sessionStorage.clear();
+  });
+
+  function renderLanding(onboarding: Session["onboarding"]) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
+    client.setQueryData(keys.me.session(), { ...SESSIONS.user, onboarding });
+    const request = vi.spyOn(apiClient, "request");
+    render(
+      <QueryClientProvider client={client}>
+        <SessionContext.Provider value={sessionValue(userSession)}>
+          <AppShell locale="en">
+            <div>page content</div>
+          </AppShell>
+        </SessionContext.Provider>
+      </QueryClientProvider>,
+    );
+    return request;
+  }
+
+  it("an incomplete profile is read, and a fresh sign-in is still sent to the first incomplete step", async () => {
+    const request = renderLanding({
+      has_preferences: false,
+      has_profile: false,
+      profile_complete: false,
+      profile_source: null,
+    });
+    await waitFor(() => {
+      expect(replace).toHaveBeenCalledWith("/en/onboarding");
+    });
+    expect(request.mock.calls.some(([path]) => path === "/v1/me/profile")).toBe(true);
+  });
+
+  it("a complete profile is never read, and the page shows at once", async () => {
+    const request = renderLanding({
+      has_preferences: true,
+      has_profile: true,
+      profile_complete: true,
+      profile_source: "form",
+    });
+    await screen.findByText("page content");
+    expect(replace).not.toHaveBeenCalled();
+    expect(request.mock.calls.some(([path]) => path === "/v1/me/profile")).toBe(false);
   });
 });

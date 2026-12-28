@@ -11,6 +11,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/config"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
+	"github.com/JorgeBoscan/techlatam/internal/usage"
 )
 
 func TestUsageOptions_BuildsAndRefusesAZeroAIBudget(t *testing.T) {
@@ -116,6 +117,8 @@ func TestRun_UsageCountsAndServesTheTabs(t *testing.T) {
 	if got := get(t, port, "/v1/cv-statistics/consent", "dev-user"); got != http.StatusOK {
 		t.Errorf("GET the consent = %d, want 200", got)
 	}
+
+	usage.Shutdown(ctx) // the counts are buffered (v1-76); the stop path writes them
 
 	var jobs, today, requests float64
 	if err = pool.QueryRow(ctx, `SELECT

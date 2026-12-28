@@ -5,7 +5,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { clearMockRouteFailure, resetMockState, setMockLatencyMs, setMockRouteFailure } from "@/lib/api-mock";
+import { resetMockState, setMockLatencyMs } from "@/lib/api-mock";
 import { keys } from "@/lib/queries/keys";
 
 import {
@@ -127,10 +127,18 @@ describe("syncStoredLocaleToAccount — the four precedence cases (T110)", () =>
   });
 });
 
+function freshClient(): QueryClient {
+  return new QueryClient();
+}
+
 function renderAccountLocale(client: QueryClient) {
   return renderHook(() => useAccountLocale(), {
     wrapper: ({ children }) => createElement(QueryClientProvider, { client }, children),
   });
+}
+
+function seedSession(client: QueryClient, fields: Record<string, unknown>): void {
+  client.setQueryData(keys.me.session(), { id: "u1", email: "a@b.com", role: "user", theme: "system", ...fields });
 }
 
 describe("useAccountLocale", () => {
@@ -156,15 +164,9 @@ describe("useAccountLocale", () => {
     }).not.toThrow();
   });
 
-  it("surfaces the account's locale from a pre-populated settings cache entry, not a default", async () => {
-    const client = new QueryClient();
-    client.setQueryData(keys.me.settings(), {
-      id: "u1",
-      email: "a@b.com",
-      role: "user",
-      locale: "pt",
-      theme: "system",
-    });
+  it("surfaces the account's locale from the cached session (GET /v1/me), not a default", async () => {
+    const client = freshClient();
+    seedSession(client, { locale: "pt" });
     const { result } = renderAccountLocale(client);
     await waitFor(() => {
       expect(result.current.accountLocale).toBe("pt");
@@ -172,14 +174,8 @@ describe("useAccountLocale", () => {
   });
 
   it("a present account locale, however resolved, never allows adoption (canAdopt stays false)", async () => {
-    const client = new QueryClient();
-    client.setQueryData(keys.me.settings(), {
-      id: "u1",
-      email: "a@b.com",
-      role: "user",
-      locale: "pt",
-      theme: "system",
-    });
+    const client = freshClient();
+    seedSession(client, { locale: "pt" });
     const { result } = renderAccountLocale(client);
     await waitFor(() => {
       expect(result.current.accountLocale).toBe("pt");
@@ -194,51 +190,38 @@ describe("useAccountLocale", () => {
   // exactly the data-loss bug (it would overwrite the account's real,
   // if unreadable, value from browser storage).
   it("an unsupported account locale (older client's data) falls through to undefined for display", async () => {
-    const client = new QueryClient();
-    client.setQueryData(keys.me.settings(), {
-      id: "u1",
-      email: "a@b.com",
-      role: "user",
-      locale: "fr",
-      theme: "system",
-    });
+    const client = freshClient();
+    seedSession(client, { locale: "fr" });
     const { result } = renderAccountLocale(client);
     await waitFor(() => {
-      expect(client.getQueryState(keys.me.settings())?.status).toBe("success");
+      expect(client.getQueryState(keys.me.session())?.status).toBe("success");
     });
     expect(result.current.accountLocale).toBeUndefined();
   });
 
   it("an unsupported account locale, despite a successful read, never allows adoption", async () => {
-    const client = new QueryClient();
-    client.setQueryData(keys.me.settings(), {
-      id: "u1",
-      email: "a@b.com",
-      role: "user",
-      locale: "fr",
-      theme: "system",
-    });
+    const client = freshClient();
+    seedSession(client, { locale: "fr" });
     const { result } = renderAccountLocale(client);
     await waitFor(() => {
-      expect(client.getQueryState(keys.me.settings())?.status).toBe("success");
+      expect(client.getQueryState(keys.me.session())?.status).toBe("success");
     });
     expect(result.current.canAdopt).toBe(false);
   });
 
-  // Review cycle 1, finding 1's reproduction: a cold render whose read
-  // fails (the missing mock handler, or — as the reviewer noted — any
-  // transient 503 even once that handler exists, since `retry` is off)
-  // must never be treated as "the account has none."
-  it("on a failed account read, the query settles to error and canAdopt stays false, never true", async () => {
-    setMockRouteFailure("GET /v1/me/settings", { status: 503 });
+  // Review cycle 1, finding 1's reproduction: a cold render whose session read
+  // fails (any transient 503) must never be treated as "the account has none."
+  it("on a failed session read, the query settles to error and canAdopt stays false, never true", async () => {
     const client = new QueryClient();
     const { result } = renderAccountLocale(client);
+    await client
+      .query({ queryKey: keys.me.session(), queryFn: () => Promise.reject(new Error("503")), retry: false })
+      .catch(() => undefined);
     await waitFor(() => {
-      expect(client.getQueryState(keys.me.settings())?.status).toBe("error");
+      expect(client.getQueryState(keys.me.session())?.status).toBe("error");
     });
     expect(result.current.accountLocale).toBeUndefined();
     expect(result.current.canAdopt).toBe(false);
-    clearMockRouteFailure("GET /v1/me/settings");
   });
 
   // The positive case paired with the two negatives above: a genuinely
@@ -247,40 +230,37 @@ describe("useAccountLocale", () => {
   // supported) on a successful read is the one case that DOES allow
   // adoption — proves the guard isn't vacuous in either direction.
   it("a genuinely absent locale field on a successful read allows adoption", async () => {
-    const client = new QueryClient();
-    client.setQueryData(keys.me.settings(), { id: "u1", email: "a@b.com", role: "user", theme: "system" });
+    const client = freshClient();
+    seedSession(client, {});
     const { result } = renderAccountLocale(client);
     await waitFor(() => {
       expect(result.current.canAdopt).toBe(true);
     });
   });
 
-  it("writeAccountLocale PATCHes /v1/me/settings and both the settings and shared session caches reflect the new value", async () => {
+  // v1-76: the hook only observes the session entry: no `GET /v1/me/settings`, and no request of its own at all (a
+  // read before the sign-in is restored went out without a token, got a 401 and cost a second token request).
+  it("sends no request of its own, and follows the session entry once the session provider fills it", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const client = new QueryClient();
+    const { result } = renderAccountLocale(client);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(client.getQueryState(["me", "settings"])).toBeUndefined();
+    expect(result.current.canAdopt).toBe(false);
+    seedSession(client, { locale: "pt" });
+    await waitFor(() => {
+      expect(result.current.accountLocale).toBe("pt");
+    });
+    vi.unstubAllGlobals();
+  });
+  it("writeAccountLocale PATCHes /v1/me/settings and the session cache reflects the new value", async () => {
     const client = new QueryClient();
     const { result } = renderAccountLocale(client);
     result.current.writeAccountLocale("es");
     await waitFor(() => {
       expect(client.getQueryData<{ locale?: Locale }>(keys.me.session())?.locale).toBe("es");
     });
-    expect(client.getQueryData<{ locale?: Locale }>(keys.me.settings())?.locale).toBe("es");
-  });
-
-  // Review cycle 1, finding 2's reproduction: a second `queryFn` bound
-  // to `useSession`'s key made that key's shared query state go to
-  // `error` on a cold cache, taking the whole signed-in shell's session
-  // down with it. This hook must never write into `keys.me.session()`
-  // as a side effect of merely reading the account's settings.
-  it("reading the account's locale never touches the shared session cache entry", async () => {
-    const client = new QueryClient();
-    renderAccountLocale(client);
-    // Settled one way or the other (today: "error", the missing mock
-    // handler — see docs/DECISIONS.md; once that handler lands,
-    // "success"). Either way, `keys.me.session()` — the key the
-    // signed-in shell's `useSession` owns — must stay untouched by a
-    // mere read of the settings endpoint.
-    await waitFor(() => {
-      expect(client.getQueryState(keys.me.settings())?.status).not.toBe("pending");
-    });
-    expect(client.getQueryState(keys.me.session())).toBeUndefined();
   });
 });

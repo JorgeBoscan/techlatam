@@ -19,6 +19,7 @@ import (
 var skippedAllowed = map[string]string{
 	"UpsertJobByURL":          "ingest upkeep: reads the prior row of the same url, whatever its verdict",
 	"GetJobByURL":             "ingest upkeep: the existing row decides new, unchanged or changed",
+	"GetJobForUpsertByURL":    "ingest upkeep: GetJobByURL with the columns the decision reads (v1-76)",
 	"ListOpenJobURLsBySource": "closure upkeep: a skipped job that vanishes from its site must still close",
 	"ListSkippedJobs":         "admin: lists skipped jobs on purpose",
 	"CountSkippedJobs":        "admin: counts skipped jobs on purpose",

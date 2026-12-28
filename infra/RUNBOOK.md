@@ -937,6 +937,8 @@ OLD_URL=$(neon connection-string "${BRANCH}_old_$TS" --project-id "$PROJECT" --r
    `neon branches add-compute "${BRANCH}_old_$TS" --project-id "$PROJECT"` (unverified here; the dev run confirms it).
    If the expiry is refused, step 13 is the guarantee.
 
+   **Then give the api and mcp functions a cold start** (a deploy, or any configuration update of the two functions): each keeps the job list in memory and compares only a change mark with the database, so after a restore a warm function could keep a list the restored data no longer matches (v1-76).
+
    **Now, before anything else, put the pause back.** The restore brought back the settings set that was active at `T`,
    which is unpaused, so until the next command runs the service answers on restored data: withdrawn consents count
    again, revoked tokens work again and bans are undone.

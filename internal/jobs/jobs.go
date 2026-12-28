@@ -126,6 +126,9 @@ type Item struct {
 	// Converted is the job's published pay in the currency of the user's minimum salary, with the rate date; only Get
 	// fills it, and only when both currencies have a current rate. Computed per request, never stored.
 	Converted *Converted
+
+	// slim is true on a page item read from the cached shared set until fillDetails has completed it.
+	slim bool
 }
 
 // Converted is a published salary range in another currency, rounded to whole units, in the job's own period.
@@ -165,6 +168,12 @@ type Service struct {
 	profiles ProfileReader
 	scoring  ScoringSource
 	now      func() time.Time // a test moves it; the exchange rates' age is read against it
+	shared   *sharedSet       // the shared job set, read again only when it changes
+	// cacheNow is the clock of the per-process caches (the shared set's change mark, the exchange rates, the last
+	// refresh); a test moves it. Kept apart from now, which the rates' age is read against.
+	cacheNow  func() time.Time
+	rates     ttlCache[rateSet]
+	refreshed ttlCache[pgtype.Timestamptz]
 }
 
 // ScoringSource returns the scoring configuration for a request: (*settings.Scoring).Config reads it from
@@ -180,6 +189,7 @@ type ranked struct {
 	added       bool    // one of the user's own added jobs (F18): never dropped by the feed's filters
 	salaryYear  float64 // yearly maximum in USD, unknownSalaryKey when unknown (no pay, or no rate)
 	salaryKnown bool
+	slim        bool // a job of the cached shared set: fillDetails completes its item if it reaches a page
 }
 
 // rankResult is rank's answer for one row.
@@ -197,7 +207,7 @@ type cursor struct {
 
 // NewService builds a Service.
 func NewService(q *store.Queries, profiles ProfileReader, scoring ScoringSource) *Service {
-	return &Service{q: q, profiles: profiles, scoring: scoring, now: time.Now}
+	return &Service{q: q, profiles: profiles, scoring: scoring, now: time.Now, cacheNow: time.Now, shared: &sharedSet{}}
 }
 
 // FixedScoring is a ScoringSource that always returns cfg.
@@ -208,12 +218,17 @@ func FixedScoring(cfg *match.Config) ScoringSource {
 // List returns the user's eligible open jobs, ranked, one page at a time. Total and Counts are taken before
 // paging, with every filter but the Today tab (for Counts) and every filter (for Total).
 func (s *Service) List(ctx context.Context, userID uuid.UUID, qry Query) (Page, error) {
-	prof, cfg, doc, err := s.loadProfileAndConfig(ctx, userID, qry.Locale)
+	states, err := s.q.ListUserJobStates(ctx, pgtype.UUID{Bytes: userID, Valid: true})
+	if err != nil {
+		return Page{}, fmt.Errorf("jobs: list: %w", err)
+	}
+
+	prof, cfg, doc, err := s.profileAndConfig(ctx, userID, qry.Locale, discardCountsOf(states))
 	if err != nil {
 		return Page{}, err
 	}
 
-	rows, err := s.candidates(ctx, userID)
+	rows, err := s.candidates(ctx, userID, states)
 	if err != nil {
 		return Page{}, fmt.Errorf("jobs: list: %w", err)
 	}
@@ -225,9 +240,15 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, qry Query) (Page, 
 		return Page{}, err
 	}
 
+	if err = s.fillDetails(ctx, &page); err != nil {
+		return Page{}, fmt.Errorf("jobs: list: %w", err)
+	}
+
 	page.Total, page.Counts, page.Country = len(kept), counts, prof.Country
 
-	refreshed, err := s.q.LastJobsRefresh(ctx)
+	refreshed, err := s.refreshed.get(s.cacheNow(), dataTTL, func() (pgtype.Timestamptz, error) {
+		return s.q.LastJobsRefresh(ctx)
+	})
 	if err != nil {
 		return Page{}, fmt.Errorf("jobs: list: %w", err)
 	}
@@ -275,7 +296,7 @@ func rankAll(rows []candidate, cfg *match.Config, prof match.Profile) []rankResu
 	for start := 0; start < len(rows); start += chunk {
 		wg.Go(func() {
 			for i := start; i < min(start+chunk, len(rows)); i++ {
-				out[i].job, out[i].ok = rank(cfg, prof, rows[i].row)
+				out[i].job, out[i].ok = rank(cfg, prof, rows[i].row, rows[i].slim)
 			}
 		})
 	}
@@ -326,7 +347,7 @@ func (s *Service) Get(ctx context.Context, userID uuid.UUID, jobID uuid.UUID, lo
 		return Item{}, err
 	}
 
-	r, ok := rank(cfg, prof, row)
+	r, ok := rank(cfg, prof, row, false)
 	if !ok {
 		return Item{}, fmt.Errorf("jobs: stored data of job %s is unreadable", jobID)
 	}
@@ -363,6 +384,18 @@ func decodeQuestions(raw []byte) []Question {
 func (s *Service) loadProfileAndConfig(
 	ctx context.Context, userID uuid.UUID, locale string,
 ) (match.Profile, *match.Config, profile.Document, error) {
+	discards, err := s.discardCounts(ctx, userID)
+	if err != nil {
+		return match.Profile{}, nil, profile.Document{}, err
+	}
+
+	return s.profileAndConfig(ctx, userID, locale, discards)
+}
+
+// profileAndConfig is loadProfileAndConfig with the user's discard counts already read.
+func (s *Service) profileAndConfig(
+	ctx context.Context, userID uuid.UUID, locale string, discards map[string]int,
+) (match.Profile, *match.Config, profile.Document, error) {
 	res, err := s.profiles.Get(ctx, userID)
 	if errors.Is(err, profile.ErrNotFound) {
 		return match.Profile{}, nil, profile.Document{}, ErrProfileRequired
@@ -380,11 +413,7 @@ func (s *Service) loadProfileAndConfig(
 	cfg = s.withRates(ctx, cfg)
 
 	prof := MatchProfile(res.Profile)
-	prof.Locale = locale
-
-	if prof.DiscardCounts, err = s.discardCounts(ctx, userID); err != nil {
-		return match.Profile{}, nil, profile.Document{}, err
-	}
+	prof.Locale, prof.DiscardCounts = locale, discards
 
 	if locale == ProfileLocale {
 		prof.Locale = profileLocale(cfg, res.Profile.Languages)
@@ -402,10 +431,18 @@ func (s *Service) withRates(ctx context.Context, cfg *match.Config) *match.Confi
 		maxAge = *cfg.Params.FxMaxAgeDays
 	}
 
-	rates, ok := fx.LoadRates(ctx, s.q, s.now(), maxAge)
-	if !ok {
+	// The rates change once a day: read them at most once per dataTTL per process. The one read is made for the maxAge
+	// of the moment; a change of the setting is seen within the TTL. The map is only read after this.
+	cached, _ := s.rates.get(s.cacheNow(), dataTTL, func() (rateSet, error) {
+		r, ok := fx.LoadRates(ctx, s.q, s.now(), maxAge)
+
+		return rateSet{rates: r, ok: ok}, nil
+	})
+	if !cached.ok {
 		return cfg
 	}
+
+	rates := cached.rates
 
 	withRates := *cfg
 	withRates.Rates = rates
@@ -506,10 +543,24 @@ func (s *Service) discardCounts(ctx context.Context, userID uuid.UUID) (map[stri
 	return counts, nil
 }
 
+// discardCountsOf is discardCounts from the user's rows already read: the discarded jobs that have a reason, per
+// reason (what CountDiscardsByReason counts).
+func discardCountsOf(states []store.ListUserJobStatesRow) map[string]int {
+	counts := map[string]int{}
+
+	for _, st := range states {
+		if st.Status.Valid && st.Status.String == StatusDiscarded && st.DiscardReason.Valid {
+			counts[st.DiscardReason.String]++
+		}
+	}
+
+	return counts
+}
+
 // rank decodes one stored job and scores it. ok is false when its stored data cannot be read; List skips
 // such a job rather than failing the whole page.
-func rank(cfg *match.Config, prof match.Profile, row store.ListRankableJobsRow) (ranked, bool) {
-	r, job, ok := decodeRow(row)
+func rank(cfg *match.Config, prof match.Profile, row store.ListRankableJobsRow, slim bool) (ranked, bool) {
+	r, job, ok := decodeRow(row, slim)
 	if !ok {
 		return ranked{}, false
 	}
@@ -527,15 +578,17 @@ func rank(cfg *match.Config, prof match.Profile, row store.ListRankableJobsRow) 
 }
 
 // decodeRow reads one stored job into everything but its analysis and salary key. ok is false when its stored data
-// cannot be read.
-func decodeRow(row store.ListRankableJobsRow) (ranked, match.Job, bool) {
+// cannot be read. A slim row (a job of the cached shared set) has no sources document to check, as
+// job_features.sources_json is NOT NULL, and leaves the item's place, company, source and the origins of its features
+// to fillDetails.
+func decodeRow(row store.ListRankableJobsRow, slim bool) (ranked, match.Job, bool) {
 	job := match.Job{
 		ID: row.ID.Bytes, Title: row.Title, Summary: row.Summary,
 		Discarded: row.UserStatus.String == StatusDiscarded,
 	}
 
 	if !decode(row.FeaturesJson, &job.Features) || !decode(row.EligibilityJson, &job.Eligibility) ||
-		len(row.SourcesJson) == 0 {
+		(!slim && len(row.SourcesJson) == 0) {
 		return ranked{}, match.Job{}, false
 	}
 
@@ -545,6 +598,7 @@ func decodeRow(row store.ListRankableJobsRow) (ranked, match.Job, bool) {
 			ID: row.ID.Bytes, Title: row.Title, Company: row.CompanyName, Summary: row.Summary, Location: row.Location,
 			Source: row.SourcesJson, Features: job.Features, Eligibility: job.Eligibility.Status,
 		},
+		slim: slim,
 	}
 
 	if row.PostedAt.Valid {
@@ -667,6 +721,7 @@ func paginate(kept []ranked, q Query) (Page, error) {
 
 	page := Page{}
 	for _, r := range kept[:min(limit, len(kept))] {
+		r.item.slim = r.slim
 		page.Items = append(page.Items, r.item)
 	}
 

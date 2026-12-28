@@ -3,7 +3,7 @@ import { useContext } from "react";
 
 import { apiClient } from "@/lib/api-client";
 import { keys } from "@/lib/queries/keys";
-import type { operations } from "@/types/api";
+import type { components, operations } from "@/types/api";
 
 import { isSupportedLocale, type Locale } from "./locales";
 
@@ -67,10 +67,13 @@ export async function readViewerCountry(): Promise<string | undefined> {
 // cycle 1 on WP12, "The unfilled account seams"). `useAccountLocale` below
 // is that hook; `negotiateLocale` (negotiate.ts, not owned by this WP)
 // stays pure and untouched — the caller assembles the environment, the
-// resolver still never fetches.
+// resolver still never fetches on its own.
+//
+// v1-76: the locale comes from the cached `GET /v1/me` (`keys.me.session()`), not from `GET /v1/me/settings`: that
+// read fired before the sign-in was restored, got a 401 without a token and cost a second token request.
 // ---------------------------------------------------------------------------
 
-type Session = operations["getMySettings"]["responses"][200]["content"]["application/json"];
+type Session = components["schemas"]["Session"];
 type SettingsBody = operations["patchMySettings"]["requestBody"]["content"]["application/json"];
 
 /**
@@ -116,60 +119,33 @@ export interface AccountLocaleState {
 }
 
 /**
- * Reads `users.locale` for a signed-in user and exposes the one call that
- * writes it back (`PATCH /v1/me/settings`, WP06's contract). Its own
- * key, `keys.me.settings()` — NOT `useSession`'s `keys.me.session()`
- * (review cycle 1, finding 2): binding this query's `GET
- * /v1/me/settings` fetcher to `useSession`'s key made that key's one
- * shared query state go to `error` whenever this read failed, which took
- * the whole signed-in shell's session down with it (React commits child
- * effects first, so `LocaleMenu` mounting under an already-resolved
- * `SessionProvider` doesn't save it — that was luck, not design). A
- * successful write still refreshes `keys.me.session()` too (below),
- * since the contract's `PATCH` response is the same full `Session`
- * `GET /v1/me` would return.
- *
- * This lane's mock transport has not wired a `GET /v1/me/settings`
- * handler yet (only `PATCH` exists — verified directly, a `GET` call
- * 404s with "No mock handler"). Fixing it is outside this WP's owned
- * files (`src/lib/api-mock/index.ts`); flagged for the maintainer
- * (`docs/DECISIONS.md`) rather than patched here or routed around with
- * `GET /v1/me`'s payload instead (this WP's hard constraint).
+ * Reads the account's locale from the cached `GET /v1/me` (`useSession`'s own cache entry; maintainer
+ * decision 2026-12-26, v1-76, which lifts the earlier "never read `/v1/me`" rule) and exposes the one call that writes
+ * it back (`PATCH /v1/me/settings`). The read only observes that entry (`enabled: false`): the session provider fills
+ * it once the sign-in is restored, so this hook sends no request of its own and none goes out without a token. A
+ * successful write puts the response (the same full `Session`) into that cache entry.
  */
 export function useAccountLocale(): AccountLocaleState {
   const ambientClient = useContext(QueryClientContext);
   const hasAccount = ambientClient !== undefined;
   const client = ambientClient ?? NO_PROVIDER_CLIENT;
 
-  const sessionQuery = useQuery<Session>(
-    {
-      queryKey: keys.me.settings(),
-      queryFn: () => apiClient.request("/v1/me/settings", "get"),
-      enabled: hasAccount,
-      staleTime: 30_000,
-      // The missing `GET /v1/me/settings` mock handler (see the comment
-      // above) means a cache miss here always errors; retrying it three
-      // times with backoff would only slow every cold render down for
-      // no benefit, so this matches `me.ts`'s mutations in not retrying.
-      // It also means a failed read must never read as "the account has
-      // none" — see `canAdopt` below.
-      retry: false,
-    },
-    client,
-  );
+  // `enabled: false` and no fetcher: this only observes the entry `useSession` fills; it never sends a request of its
+  // own. It must not import that fetcher (`queries/me.ts`): the public header mounts these hooks, and the API client
+  // and the token code would land in every public page's first-load bundle.
+  const sessionQuery = useQuery<Session>({ queryKey: keys.me.session(), enabled: false }, client);
 
   const mutation = useMutation<Session, Error, SettingsBody>(
     {
       mutationFn: (body) => apiClient.request("/v1/me/settings", "patch", { body }),
       onSuccess: (data) => {
-        client.setQueryData(keys.me.settings(), data);
         client.setQueryData(keys.me.session(), data);
       },
     },
     client,
   );
 
-  const rawLocale = sessionQuery.data?.locale;
+  const rawLocale: string | undefined = sessionQuery.data?.locale;
   return {
     accountLocale: toSupportedLocale(rawLocale),
     canAdopt: hasAccount && sessionQuery.isSuccess && rawLocale === undefined,

@@ -37,8 +37,10 @@ async function emptyWhenNotFound<T>(request: Promise<T>, empty: () => T): Promis
   }
 }
 
-export function useProfile(): UseQueryResult<Profile> {
+/** `enabled` false reads nothing: the caller only needs the profile in some states (the sign-in landing). */
+export function useProfile(enabled = true): UseQueryResult<Profile> {
   return useQuery({
+    enabled,
     queryKey: keys.me.profile(),
     queryFn: () => emptyWhenNotFound(apiClient.request("/v1/me/profile", "get"), emptyProfile),
   });

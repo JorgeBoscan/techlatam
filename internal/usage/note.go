@@ -2,6 +2,7 @@ package usage
 
 import (
 	"context"
+	"slices"
 	"sync"
 
 	"github.com/google/uuid"
@@ -16,6 +17,7 @@ type Note struct {
 	mu   sync.Mutex
 	user uuid.UUID
 	tool string
+	keys []string // more keys this request counts under (a screen view)
 }
 
 type noteKey struct{}
@@ -52,6 +54,22 @@ func NoteTool(ctx context.Context, tool string) {
 	}
 }
 
+// NoteKey records one more key the request counts under, and says whether ctx has a note to hold it. The request
+// counter then writes it with the request's own keys, in the same statement. With no note it does nothing and says
+// false: the caller counts it itself.
+func NoteKey(ctx context.Context, key string) bool {
+	n := noteFrom(ctx)
+	if n == nil {
+		return false
+	}
+
+	n.mu.Lock()
+	n.keys = append(n.keys, key)
+	n.mu.Unlock()
+
+	return true
+}
+
 // User is the account noted, or uuid.Nil when sign-in never ran or refused the request.
 func (n *Note) User() uuid.UUID {
 	n.mu.Lock()
@@ -70,6 +88,12 @@ func (n *Note) Keys(channel string, status int) []string {
 
 	if n.tool != "" {
 		keys = append(keys, ToolKey(n.tool), metrics.MCPCalls)
+	}
+
+	for _, k := range n.keys {
+		if !slices.Contains(keys, k) {
+			keys = append(keys, k)
+		}
 	}
 
 	return keys

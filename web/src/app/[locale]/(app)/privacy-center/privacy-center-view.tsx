@@ -7,8 +7,15 @@ import { ExportMyData } from "@/components/app/account/export";
 import { SwitchRow } from "@/components/ui/switch-row";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
-import { consentIsCurrent, useAIRunState, useGrantConsent, useWithdrawConsent } from "@/lib/queries/ai-run";
 import {
+  type AIRunState,
+  consentIsCurrent,
+  useAIRunState,
+  useGrantConsent,
+  useWithdrawConsent,
+} from "@/lib/queries/ai-run";
+import {
+  type CVStatisticsConsent,
   cvStatisticsConsentIsCurrent,
   useCVStatisticsState,
   useGrantCVStatisticsConsent,
@@ -16,6 +23,7 @@ import {
 } from "@/lib/queries/cv-statistics";
 import {
   tailoringConsentIsCurrent,
+  type TailoringState,
   useGrantTailoringConsent,
   useTailoringState,
   useWithdrawTailoringConsent,
@@ -56,19 +64,17 @@ function ConsentRow({ id, label, description, checked, pending, onChange }: Cons
 const TAILOR_NS = "tailor-consent";
 const ROW_ERROR = "m-0 text-sm text-danger";
 
-/** The monthly AI run row; left out when its state can't be read. */
-function AiRunRow({ locale }: { readonly locale: Locale }): ReactElement | null {
-  const state = useAIRunState();
+/** The monthly AI run row. Its state comes from the card (one read per state); the row keeps its own mutations. */
+function AiRunRow({ locale, state }: { readonly locale: Locale; readonly state: AIRunState }): ReactElement {
   const grant = useGrantConsent();
   const withdraw = useWithdrawConsent();
-  if (!state.data) return null;
   return (
     <>
       <ConsentRow
         id="consent-ai-run"
         label={t(locale, "ai-run", "settings.aiRunLabel")}
         description={t(locale, "ai-run", "settings.aiRunBody")}
-        checked={consentIsCurrent(state.data)}
+        checked={consentIsCurrent(state)}
         pending={grant.isPending || withdraw.isPending}
         onChange={(on) => {
           if (on) grant.mutate();
@@ -85,18 +91,16 @@ function AiRunRow({ locale }: { readonly locale: Locale }): ReactElement | null 
 }
 
 /** The CV tailoring row (v1-37): on only while the consent is granted at the current text version. */
-function TailoringRow({ locale }: { readonly locale: Locale }): ReactElement | null {
-  const state = useTailoringState();
+function TailoringRow({ locale, state }: { readonly locale: Locale; readonly state: TailoringState }): ReactElement {
   const grant = useGrantTailoringConsent();
   const withdraw = useWithdrawTailoringConsent();
-  if (!state.data) return null;
   return (
     <>
       <ConsentRow
         id="consent-tailoring"
         label={t(locale, TAILOR_NS, "switch.label")}
         description={t(locale, TAILOR_NS, "switch.description")}
-        checked={tailoringConsentIsCurrent(state.data)}
+        checked={tailoringConsentIsCurrent(state)}
         pending={grant.isPending || withdraw.isPending}
         onChange={(on) => {
           if (on) grant.mutate();
@@ -113,18 +117,22 @@ function TailoringRow({ locale }: { readonly locale: Locale }): ReactElement | n
 }
 
 /** The CV statistics row (v1-45, `t3`): on only while the consent is granted at the current text version. */
-function CvStatisticsRow({ locale }: { readonly locale: Locale }): ReactElement | null {
-  const state = useCVStatisticsState();
+function CvStatisticsRow({
+  locale,
+  state,
+}: {
+  readonly locale: Locale;
+  readonly state: CVStatisticsConsent;
+}): ReactElement {
   const grant = useGrantCVStatisticsConsent();
   const withdraw = useWithdrawCVStatisticsConsent();
-  if (!state.data) return null;
   return (
     <>
       <ConsentRow
         id="consent-cv-statistics"
         label={t(locale, "privacy", "privacy.cvStatistics.label")}
         description={t(locale, "privacy", "privacy.cvStatistics.description")}
-        checked={cvStatisticsConsentIsCurrent(state.data)}
+        checked={cvStatisticsConsentIsCurrent(state)}
         pending={grant.isPending || withdraw.isPending}
         onChange={(on) => {
           if (on) grant.mutate();
@@ -155,9 +163,9 @@ function ConsentsCard({ locale }: { readonly locale: Locale }): ReactElement | n
     <section className={CARD} data-testid="settings-consents">
       <div className="flex flex-col">
         <h2 className={`${H2} text-[20px]`}>{t(locale, "ai-run", "settings.consentsHeading")}</h2>
-        <AiRunRow locale={locale} />
-        <TailoringRow locale={locale} />
-        <CvStatisticsRow locale={locale} />
+        {aiRun.data ? <AiRunRow locale={locale} state={aiRun.data} /> : null}
+        {tailoring.data ? <TailoringRow locale={locale} state={tailoring.data} /> : null}
+        {cvStatistics.data ? <CvStatisticsRow locale={locale} state={cvStatistics.data} /> : null}
       </div>
     </section>
   );

@@ -52,6 +52,7 @@ type Base struct {
 	Profiles  *profile.Service
 	Jobs      *jobs.Service
 	Settings  *settings.Store
+	Source    *settings.AuthSource // the process's one cached reader of the active set
 	// Vocabulary is the active settings set's role families and seniority levels: what the profile write checks against
 	// and what the CV read tells the model (v1-58).
 	Vocabulary profile.Vocabulary
@@ -139,8 +140,13 @@ func newBase(cfg *config.Config, pool *pgxpool.Pool) (Base, error) {
 	}
 
 	settingsStore := settings.NewStore(pool, validator)
+
+	src, err := newSettingsSource(pool)
+	if err != nil {
+		return Base{}, err
+	}
 	// The scoring file comes from the active settings set (admin load-data / refresh-config), read on first use.
-	scoring := settings.NewScoring(settingsStore)
+	scoring := settings.NewScoringFrom(src)
 	ranker := scoring.Config
 
 	profiles := profile.NewService(
@@ -161,6 +167,7 @@ func newBase(cfg *config.Config, pool *pgxpool.Pool) (Base, error) {
 			ranker,
 		),
 		Settings:   settingsStore,
+		Source:     src,
 		Vocabulary: scoring.Vocabulary,
 	}, nil
 }

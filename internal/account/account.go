@@ -51,9 +51,9 @@ type Service struct {
 // New builds a Service.
 func New(cfg Config) *Service { return &Service{cfg: cfg} }
 
-// UpdateSettings sets the locale and/or theme the caller gave (nil leaves a field as it is). The database CHECK
-// constraints are the last line of defence; the HTTP layer validates the values first.
-func (s *Service) UpdateSettings(ctx context.Context, userID uuid.UUID, locale, theme *string) error {
+// UpdateSettings sets the locale and/or theme the caller gave (nil leaves a field as it is) and returns the updated
+// row. The database CHECK constraints are the last line of defence; the HTTP layer validates the values first.
+func (s *Service) UpdateSettings(ctx context.Context, userID uuid.UUID, locale, theme *string) (store.User, error) {
 	arg := store.UpdateUserSettingsParams{ID: pgtype.UUID{Bytes: userID, Valid: true}}
 	if locale != nil {
 		arg.Locale = pgtype.Text{String: *locale, Valid: true}
@@ -63,9 +63,10 @@ func (s *Service) UpdateSettings(ctx context.Context, userID uuid.UUID, locale, 
 		arg.Theme = pgtype.Text{String: *theme, Valid: true}
 	}
 
-	if _, err := store.New(s.cfg.Pool).UpdateUserSettings(ctx, arg); err != nil {
-		return fmt.Errorf("update settings: %w", err)
+	u, err := store.New(s.cfg.Pool).UpdateUserSettings(ctx, arg)
+	if err != nil {
+		return store.User{}, fmt.Errorf("update settings: %w", err)
 	}
 
-	return nil
+	return u, nil
 }

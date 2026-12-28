@@ -19,6 +19,8 @@ test.use({ baseURL: BASE_URL });
 interface Seen {
   tokenBodies: URLSearchParams[];
   apiAuthorization: (string | undefined)[];
+  /** Every API call: the method, the path and whether it carried a token. */
+  apiCalls: { method: string; path: string; signed: boolean }[];
   /** The `logout_uri` of every hosted sign-out. */
   logouts: string[];
 }
@@ -42,12 +44,17 @@ function cors(request: Request): Record<string, string> {
 }
 
 /** The fake API: GET /v1/me is answered only with a bearer token, like the real one; everything else is a 404. */
-async function fakeApi(page: Page, seen: Seen): Promise<void> {
+async function fakeApi(page: Page, seen: Seen, me: typeof ME = ME): Promise<void> {
   await page.route(`${API}/**`, async (route: Route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors(request) });
     const authorization = request.headers()["authorization"];
     seen.apiAuthorization.push(authorization);
+    seen.apiCalls.push({
+      method: request.method(),
+      path: new URL(request.url()).pathname,
+      signed: authorization !== undefined,
+    });
     const isMe = new URL(request.url()).pathname === "/v1/me";
     const known = isMe && authorization !== undefined;
     let status = 404;
@@ -55,7 +62,7 @@ async function fakeApi(page: Page, seen: Seen): Promise<void> {
     return route.fulfill({
       status,
       headers: { ...cors(request), "content-type": "application/json" },
-      body: JSON.stringify(known ? ME : { error: { code: "not_found", message: "not found" } }),
+      body: JSON.stringify(known ? me : { error: { code: "not_found", message: "not found" } }),
     });
   });
 }
@@ -105,7 +112,7 @@ const grants = (seen: Seen): (string | null)[] => seen.tokenBodies.map((body) =>
 // Landing on the return path is a full page load, and a page load with a stored refresh token starts by refreshing it
 // (`restore`), so every sign-in below is followed by one `refresh_token` call before the test's own steps.
 function newSeen(): Seen {
-  return { tokenBodies: [], apiAuthorization: [], logouts: [] };
+  return { tokenBodies: [], apiAuthorization: [], apiCalls: [], logouts: [] };
 }
 
 /**
@@ -257,6 +264,53 @@ test("a refresh the sign-in service refuses signs out at once, with no retry, en
   // One-shot: the kept page is gone once sign-in has started.
   expect(await page.evaluate(() => sessionStorage.getItem("techlatam.return_path"))).toBeNull();
 });
+
+/**
+ * v1-76: what one signed-in app page load sends. Nothing goes to `/v1/me*` without a token (such a call got a 401 and
+ * cost a second token request), the account's locale and theme come from `GET /v1/me` (no `GET /v1/me/settings`), there
+ * is exactly one Cognito token request, and `GET /v1/me/profile` goes out only for an incomplete profile.
+ */
+async function reloadAndCount(
+  page: Page,
+  seen: Seen,
+  profileReads: number,
+): Promise<{ calls: Seen["apiCalls"]; tokens: number }> {
+  const calls = seen.apiCalls.length;
+  const tokens = seen.tokenBodies.length;
+  await page.reload();
+  await expect(page).toHaveURL(`${BASE_URL}/en/settings`);
+  await expect.poll(() => seen.apiCalls.slice(calls).some((call) => call.path === "/v1/me" && call.signed)).toBe(true);
+  // The profile read follows the session read: wait for the ones expected, so a slow run is not counted early.
+  await expect
+    .poll(() => seen.apiCalls.slice(calls).filter((call) => call.path === "/v1/me/profile").length)
+    .toBeGreaterThanOrEqual(profileReads);
+  await page.waitForLoadState("networkidle");
+  return { calls: seen.apiCalls.slice(calls), tokens: seen.tokenBodies.length - tokens };
+}
+
+const INCOMPLETE = { ...ME, onboarding: { has_profile: false, has_preferences: false, profile_complete: false } };
+const COMPLETE = { ...ME, onboarding: { has_profile: true, has_preferences: true, profile_complete: true } };
+
+for (const [name, me, profileReads] of [
+  ["a complete profile", COMPLETE, 0],
+  ["an incomplete profile", INCOMPLETE, 1],
+] as const) {
+  test(`a signed-in app page load with ${name} sends no unsigned /v1/me call, no settings read, one token request and ${String(profileReads)} profile read (v1-76)`, async ({
+    page,
+  }) => {
+    const seen = newSeen();
+    await fakeApi(page, seen, me);
+    await fakeCognito(page, seen, ["ok", "ok", "next"]);
+    await signIn(page, seen);
+    const { calls, tokens } = await reloadAndCount(page, seen, profileReads);
+
+    expect(calls.filter((call) => call.path.startsWith("/v1/me") && !call.signed)).toEqual([]);
+    expect(calls.filter((call) => call.method === "GET" && call.path === "/v1/me/settings")).toEqual([]);
+    expect(calls.filter((call) => call.method === "GET" && call.path === "/v1/me")).toHaveLength(1);
+    expect(calls.filter((call) => call.path === "/v1/me/profile")).toHaveLength(profileReads);
+    expect(tokens).toBe(1);
+  });
+}
 
 /** A second tab of the same browser, with the same fakes. */
 async function secondTab(page: Page, seen: Seen, answers: TokenAnswer[]): Promise<Page> {

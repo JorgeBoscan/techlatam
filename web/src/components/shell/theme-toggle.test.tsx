@@ -91,7 +91,7 @@ describe("ThemeToggle", () => {
     systemPrefersDark(false);
     const user = userEvent.setup();
     const client = new QueryClient();
-    client.setQueryData(keys.me.settings(), { id: "u1", email: "a@b.com", role: "user", locale: "en", theme: "light" });
+    client.setQueryData(keys.me.session(), { id: "u1", email: "a@b.com", role: "user", locale: "en", theme: "light" });
     const requestSpy = vi.spyOn(apiClient, "request");
     render(createElement(QueryClientProvider, { client }, createElement(ThemeToggle, { locale: "en" })));
     await user.click(screen.getByRole("button", { name: "Switch light or dark theme" }));
@@ -144,7 +144,7 @@ describe("useAccountThemeSync, wired to useAccountTheme the way ThemeKeeper comp
 
   it("corrects the visible theme to the account's differing value", async () => {
     const client = new QueryClient();
-    client.setQueryData(keys.me.settings(), { id: "u1", email: "a@b.com", role: "user", locale: "en", theme: "dark" });
+    client.setQueryData(keys.me.session(), { id: "u1", email: "a@b.com", role: "user", locale: "en", theme: "dark" });
     const applyAndStore = vi.fn();
     renderHook(
       () => {

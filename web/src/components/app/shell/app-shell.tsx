@@ -161,8 +161,9 @@ function SignInLanding({
   readonly children: React.ReactNode;
 }): React.ReactElement {
   const onboarding = useSession().data?.onboarding;
-  const profile = useProfile();
-  // Which step is first incomplete needs the stored profile, but only for an account that is not complete yet.
+  // Which step is first incomplete needs the stored profile, but only for an account that is not complete yet: it is
+  // read only then, so a complete account's page load sends no profile request.
+  const profile = useProfile(onboarding?.profile_complete === false);
   const waitingForProfile = onboarding?.profile_complete === false && profile.isLoading;
   const pathname = usePathname();
   // While a fresh sign-in's mark is pending, show the loading line, so Today never flashes before the redirect.

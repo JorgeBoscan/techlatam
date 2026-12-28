@@ -7,11 +7,13 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JorgeBoscan/techlatam/internal/auth"
+	"github.com/JorgeBoscan/techlatam/internal/store"
 	"github.com/JorgeBoscan/techlatam/internal/usage"
 )
 
@@ -21,6 +23,12 @@ type screenRig struct {
 	pool    *pgxpool.Pool
 	session http.Handler
 	token   http.Handler
+}
+
+// writeSpy counts the counter statements that reach the database.
+type writeSpy struct {
+	*store.Queries
+	n atomic.Int32
 }
 
 func newScreenRig(t *testing.T) screenRig {
@@ -176,5 +184,47 @@ func TestUsageScreens_MatchTheContract(t *testing.T) {
 		if !g.Valid() || !usage.ValidScreen(string(g)) {
 			t.Errorf("contract screen %q is not in usage.Screens", g)
 		}
+	}
+}
+
+func (w *writeSpy) IncrementCounters(ctx context.Context, arg store.IncrementCountersParams) error {
+	w.n.Add(1)
+
+	return w.Queries.IncrementCounters(ctx, arg)
+}
+
+// v1-76: with the request counter around it, a screen view is one counter statement, not two, and the day's totals
+// are the same as before: the screen's count, the API request count, and nothing for an excluded account.
+func TestUsageScreen_OneStatementAndTheSameTotals(t *testing.T) {
+	s := newScreenRig(t)
+	spy := &writeSpy{Queries: queries(s.pool)}
+	counter := usage.NewCounter(spy,
+		func(context.Context) ([]string, error) { return []string{auth.DevAdminEmail}, nil },
+		slog.New(slog.NewTextHandler(io.Discard, nil)))
+	srv := NewServer(queries(s.pool), WithScreenCounter(counter), WithRequestCounter(counter))
+	h, _ := NewHandler(
+		srv,
+		srv.Counted(MiddlewaresWithPause(realAuth(s.pool, auth.Uncapped{}), nil, verifiedStates{}))...)
+
+	if rec := postScreen(h, "dev-user", `{"screen":"jobs"}`); rec.Code != http.StatusNoContent {
+		t.Fatalf("status %d, want 204", rec.Code)
+	}
+
+	if got := spy.n.Load(); got != 1 {
+		t.Errorf("one screen view made %d counter statements, want 1", got)
+	}
+
+	for metric, want := range map[string]float64{"screen:jobs": 1, "req:api": 1} {
+		if got := s.total(t, metric); got != want {
+			t.Errorf("%s = %v, want %v", metric, got, want)
+		}
+	}
+
+	if rec := postScreen(h, "dev-admin", `{"screen":"today"}`); rec.Code != http.StatusNoContent {
+		t.Fatalf("admin status %d, want 204", rec.Code)
+	}
+
+	if got := s.total(t, "screen:today"); got != 0 {
+		t.Errorf("an excluded account's view was counted: screen:today = %v", got)
 	}
 }

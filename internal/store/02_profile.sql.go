@@ -42,3 +42,54 @@ func (q *Queries) GetProfile(ctx context.Context, userID pgtype.UUID) (GetProfil
 	)
 	return i, err
 }
+
+const getProfileFlags = `-- name: GetProfileFlags :one
+SELECT
+    p.user_id,
+    p.cv_json NOT IN ('null'::jsonb, '{}'::jsonb) AS has_cv,
+    p.prefs_json NOT IN ('null'::jsonb, '{}'::jsonb) AS has_prefs,
+    CASE WHEN jsonb_typeof(p.cv_json) = 'object'
+         THEN (SELECT COALESCE(jsonb_object_agg(e.key, e.value), '{}'::jsonb)
+               FROM jsonb_each(p.cv_json) AS e WHERE e.key = ANY($1::text[]))
+         ELSE p.cv_json END::jsonb AS cv_required,
+    CASE WHEN jsonb_typeof(p.prefs_json) = 'object'
+         THEN (SELECT COALESCE(jsonb_object_agg(e.key, e.value), '{}'::jsonb)
+               FROM jsonb_each(p.prefs_json) AS e WHERE e.key = ANY($1::text[]))
+         ELSE p.prefs_json END::jsonb AS prefs_required,
+    p.source
+FROM profiles p
+WHERE p.user_id = $2
+`
+
+type GetProfileFlagsParams struct {
+	Keys   []string    `db:"keys" json:"keys"`
+	UserID pgtype.UUID `db:"user_id" json:"user_id"`
+}
+
+type GetProfileFlagsRow struct {
+	UserID        pgtype.UUID `db:"user_id" json:"user_id"`
+	HasCv         bool        `db:"has_cv" json:"has_cv"`
+	HasPrefs      bool        `db:"has_prefs" json:"has_prefs"`
+	CvRequired    []byte      `db:"cv_required" json:"cv_required"`
+	PrefsRequired []byte      `db:"prefs_required" json:"prefs_required"`
+	Source        pgtype.Text `db:"source" json:"source"`
+}
+
+// What GET /v1/me needs of the profile without the whole document (v1-76): whether each column holds anything beyond
+// null or {}, how the row was last written, and the two columns cut down to the top-level keys the required set
+// (profile.RequiredPointers) reads, which is all profile.Complete looks at. A column that is not an object comes back
+// unchanged. Only profile.v1-valid documents are stored (the profile service validates every write, Service.schemaFields),
+// so the keys read here are never of another type.
+func (q *Queries) GetProfileFlags(ctx context.Context, arg GetProfileFlagsParams) (GetProfileFlagsRow, error) {
+	row := q.db.QueryRow(ctx, getProfileFlags, arg.Keys, arg.UserID)
+	var i GetProfileFlagsRow
+	err := row.Scan(
+		&i.UserID,
+		&i.HasCv,
+		&i.HasPrefs,
+		&i.CvRequired,
+		&i.PrefsRequired,
+		&i.Source,
+	)
+	return i, err
+}

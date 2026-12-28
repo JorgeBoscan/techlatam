@@ -24,6 +24,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/store"
+	"github.com/JorgeBoscan/techlatam/internal/usage"
 )
 
 // The MCP server has no allowlist: while paused every request gets 503, before sign-in is even asked (no database is
@@ -133,6 +134,7 @@ func TestRun_CountsToolCalls(t *testing.T) {
 	if _, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "get_profile"}); err != nil {
 		t.Fatal(err)
 	}
+	usage.Shutdown(ctx) // the counts are buffered (v1-76); the stop path writes them
 	var calls float64
 	err = pool.QueryRow(ctx, `SELECT COALESCE(sum(value), 0) FROM metrics_daily WHERE metric = 'mcp_calls'`).
 		Scan(&calls)

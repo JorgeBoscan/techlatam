@@ -51,6 +51,9 @@ type adminEmails struct {
 	factorOff, grantOff atomic.Bool
 }
 
+// changingAdmins is an admin source whose list can change between calls.
+type changingAdmins struct{ list atomic.Pointer[[]string] }
+
 // adminRig serves the real handler with the real admin rule over fake identities and a fake terms service.
 type adminRig struct {
 	url    string
@@ -813,5 +816,78 @@ func TestTermsReader_SamplesMatchWholeWordsIgnoringCase(t *testing.T) {
 				t.Errorf("%q has %d samples, want %d", tc.term, len(got[0].Samples), tc.want)
 			}
 		})
+	}
+}
+
+func (c *changingAdmins) IsAdmin(_ context.Context, cl auth.Claims) (bool, error) {
+	l := c.list.Load()
+
+	return l != nil && slices.Contains(*l, cl.Email), nil
+}
+
+func (c *changingAdmins) set(emails ...string) { c.list.Store(&emails) }
+
+// v1-76: once a user's stored email is known, a caller the admin source does not list costs no database read, and an
+// admin still costs one read per call. A removal from the admin list ends the access on the very next call; an
+// addition takes effect on the next call too; a grant or factor withdrawn from a listed admin still ends it at once.
+func TestAdminOnOAuth_NonAdminsCostOneReadAndAdminsStayExact(t *testing.T) {
+	src := &changingAdmins{}
+	src.set(adminEmail)
+
+	other := uuid.MustParse("00000000-0000-0000-0000-0000000000b2")
+	e := &adminEmails{byUser: map[uuid.UUID]string{adminUser: adminEmail, other: "other@example.test"}}
+	check := AdminOnOAuth(src, e.account)
+	ctx := context.Background()
+	admin := auth.Identity{UserID: adminUser, OAuth: true, Status: auth.StatusActive}
+	plain := auth.Identity{UserID: other, OAuth: true, Status: auth.StatusActive}
+
+	reads := func(id auth.Identity) (answer bool, n int32) {
+		before := e.reads.Load()
+		answer = check(ctx, id)
+
+		return answer, e.reads.Load() - before
+	}
+
+	if got, n := reads(plain); got || n != 1 {
+		t.Fatalf("a non-admin the first time: %v with %d reads, want false with 1", got, n)
+	}
+
+	for range 3 {
+		if got, n := reads(plain); got || n != 0 {
+			t.Fatalf("a known non-admin: %v with %d reads, want false with 0", got, n)
+		}
+	}
+
+	for range 3 {
+		if got, n := reads(admin); !got || n != 1 {
+			t.Fatalf(
+				"a listed admin: %v with %d reads, want true with 1 (the account is re-read on every call)",
+				got,
+				n,
+			)
+		}
+	}
+
+	e.grantOff.Store(true)
+
+	if got, _ := reads(admin); got {
+		t.Fatal("a withdrawn grant did not end the access on the next call")
+	}
+
+	e.grantOff.Store(false)
+	src.set() // removed from the admin list
+
+	if got, n := reads(admin); got || n != 0 {
+		t.Fatalf("removed from the list: %v with %d reads, want false on the very next call", got, n)
+	}
+
+	src.set(adminEmail, "other@example.test") // added to the list
+
+	if got, n := reads(plain); !got || n != 1 { // listed now: the account is read, and an addition counts at once
+		t.Fatalf("added to the list: %v with %d reads, want true with 1", got, n)
+	}
+
+	if got, n := reads(admin); !got || n != 1 {
+		t.Fatalf("listed again: %v with %d reads, want true with 1", got, n)
 	}
 }

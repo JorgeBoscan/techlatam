@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -21,6 +22,9 @@ import (
 type candidate struct {
 	row   store.ListRankableJobsRow
 	added bool
+	// slim marks a shared job read from the cached set: its place, company, sources and the origins of its features are
+	// not in the row; fillDetails reads them for the jobs of the page (T019).
+	slim bool
 }
 
 // sharedExtras is what only a shared job carries: its stored application questions and when the caller reported it.
@@ -29,11 +33,20 @@ type sharedExtras struct {
 	reportedAt pgtype.Timestamptz
 }
 
-// candidates are the shared jobs and the caller's added jobs.
-func (s *Service) candidates(ctx context.Context, userID uuid.UUID) ([]candidate, error) {
+// candidates are the shared jobs (read again only when the set changed) with the caller's own state on each, and the
+// caller's added jobs. states are the caller's own rows, read for this call; the hidden jobs and the added jobs are
+// read on every call too, filtered on the caller.
+func (s *Service) candidates(
+	ctx context.Context, userID uuid.UUID, states []store.ListUserJobStatesRow,
+) ([]candidate, error) {
 	uid := pgtype.UUID{Bytes: userID, Valid: true}
 
-	shared, err := s.q.ListRankableJobs(ctx, uid)
+	shared, err := s.shared.get(ctx, s.q, s.cacheNow())
+	if err != nil {
+		return nil, err
+	}
+
+	hiddenIDs, err := s.q.ListUserHiddenJobs(ctx, uid)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // List wraps it
 	}
@@ -43,16 +56,51 @@ func (s *Service) candidates(ctx context.Context, userID uuid.UUID) ([]candidate
 		return nil, err //nolint:wrapcheck // List wraps it
 	}
 
-	out := make([]candidate, 0, len(shared)+len(added))
-	for _, r := range shared {
-		out = append(out, candidate{row: r})
-	}
+	out := merge(shared, states, hiddenIDs)
+	out = slices.Grow(out, len(added))
 
 	for _, r := range added {
 		out = append(out, candidate{row: store.ListRankableJobsRow(r), added: true})
 	}
 
 	return out, nil
+}
+
+// merge is the shared jobs the caller has not reported as closed or wrong-place, each with the caller's status. It
+// builds new rows: the cached ones are never written to.
+func merge(
+	shared []store.ListSharedRankableJobsRow, states []store.ListUserJobStatesRow, hiddenIDs []pgtype.UUID,
+) []candidate {
+	stateOf := make(map[pgtype.UUID]store.ListUserJobStatesRow, len(states))
+	for _, st := range states {
+		stateOf[st.JobID] = st
+	}
+
+	hidden := make(map[pgtype.UUID]struct{}, len(hiddenIDs))
+	for _, id := range hiddenIDs {
+		hidden[id] = struct{}{}
+	}
+
+	out := make([]candidate, 0, len(shared))
+
+	for _, r := range shared {
+		if _, gone := hidden[r.ID]; gone {
+			continue
+		}
+
+		row := store.ListRankableJobsRow{
+			ID: r.ID, Title: r.Title, Summary: r.Summary, PostedAt: r.PostedAt,
+			FirstSeenAt: r.FirstSeenAt, FeaturesJson: r.FeaturesJson, EligibilityJson: r.EligibilityJson,
+		}
+
+		if st, ok := stateOf[r.ID]; ok {
+			row.UserStatus, row.DiscardReason, row.HasUserRow = st.Status, st.DiscardReason, true
+		}
+
+		out = append(out, candidate{row: row, slim: true})
+	}
+
+	return out
 }
 
 // rankableRow reads one job for the caller: a shared open job with its extras, or else one of their own added
@@ -108,7 +156,7 @@ func (s *Service) UnrankedAdded(ctx context.Context, userID, jobID uuid.UUID) (I
 		return Item{}, err
 	}
 
-	r, _, ok := decodeRow(row)
+	r, _, ok := decodeRow(row, false)
 	if !ok {
 		return Item{}, fmt.Errorf("jobs: stored data of job %s is unreadable", jobID)
 	}

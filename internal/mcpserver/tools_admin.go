@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -31,6 +32,13 @@ const (
 	maxTermRunes      = 120
 	maxContextRunes   = 160
 )
+
+// emailMemoTTL is how long a user's stored email is remembered by the admin rule. Nothing in the code changes a stored
+// email; the limit only keeps a manual change from being missed for long.
+const emailMemoTTL = 10 * time.Minute
+
+// maxEmailMemo bounds the memo; past it, expired entries go first and a full memo of live ones remembers nothing more.
+const maxEmailMemo = 1000
 
 // AdminCheck says whether the identity is an admin right now. A nil check means nobody is.
 type AdminCheck func(ctx context.Context, id auth.Identity) bool
@@ -84,20 +92,72 @@ type AdminAccount struct {
 	GrantVerified bool
 }
 
+// emailMemo remembers each user's stored email for the admin rule. The email only ever reaches the admin source,
+// never a log.
+type emailMemo struct {
+	mu  sync.Mutex
+	m   map[uuid.UUID]memoEmail
+	now func() time.Time
+}
+
+type memoEmail struct {
+	email string
+	at    time.Time
+}
+
 // AdminToolNames lists the tools only the admin server registers. They are not in ToolNames.
 func AdminToolNames() []string { return []string{ToolListUnknownTerms} }
+
+func (e *emailMemo) get(id uuid.UUID) (string, bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	v, ok := e.m[id]
+
+	return v.email, ok && e.now().Sub(v.at) < emailMemoTTL
+}
+
+func (e *emailMemo) put(id uuid.UUID, email string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	now := e.now()
+	if len(e.m) >= maxEmailMemo {
+		for k, v := range e.m {
+			if now.Sub(v.at) >= emailMemoTTL {
+				delete(e.m, k)
+			}
+		}
+	}
+
+	if _, known := e.m[id]; known || len(e.m) < maxEmailMemo {
+		e.m[id] = memoEmail{email: email, at: now}
+	}
+}
 
 // AdminOnOAuth builds Config.IsAdmin: true only for an active account connected by OAuth (never a personal access
 // token) whose stored email the admin source accepts right now, whose connection was approved from a code-verified
 // website session, and who still has a confirmed second factor. An MCP client has nowhere to type a code, so the factor
 // is proved at approval and re-checked on every call. A users row exists only for a verified email, so the claims say
 // so. Any failure answers false; the log never holds the email.
+//
+// The rule runs on every request, so it asks the database as little as it can without changing an answer (v1-76):
+// once a user's stored email is known, a call whose email the admin source does not accept right now is false at once,
+// the answer it would have reached after the database read. A listed admin still reads the account on every call, so a
+// removed grant or second factor ends the access at once, and a removal from the admin list ends it with the source's
+// own refresh, as before.
 func AdminOnOAuth(
 	admins auth.AdminSource,
 	account func(ctx context.Context, id auth.Identity) (AdminAccount, error),
 ) func(ctx context.Context, id auth.Identity) bool {
+	memo := &emailMemo{m: map[uuid.UUID]memoEmail{}, now: time.Now}
+
 	return func(ctx context.Context, id auth.Identity) bool {
-		if admins == nil || account == nil || !id.OAuth || id.Status != auth.StatusActive || id.UserID == uuid.Nil {
+		if admins == nil || account == nil || !activeOAuth(id) {
+			return false
+		}
+
+		if email, known := memo.get(id.UserID); known && !listed(ctx, admins, email) {
 			return false
 		}
 
@@ -108,19 +168,27 @@ func AdminOnOAuth(
 			return false
 		}
 
-		if !acct.GrantVerified || !acct.FactorConfirmed {
-			return false
-		}
+		memo.put(id.UserID, acct.Email)
 
-		ok, err := admins.IsAdmin(ctx, auth.Claims{Email: acct.Email, EmailVerified: true})
-		if err != nil {
-			slog.ErrorContext(ctx, "mcp admin check failed", "err", err)
-
-			return false
-		}
-
-		return ok
+		return acct.GrantVerified && acct.FactorConfirmed && listed(ctx, admins, acct.Email)
 	}
+}
+
+// activeOAuth is an active account's OAuth connection with a known owner: the only caller the rule can accept.
+func activeOAuth(id auth.Identity) bool {
+	return id.OAuth && id.Status == auth.StatusActive && id.UserID != uuid.Nil
+}
+
+// listed asks the admin source about a stored email; a source error is no, with a log that has no email.
+func listed(ctx context.Context, admins auth.AdminSource, email string) bool {
+	ok, err := admins.IsAdmin(ctx, auth.Claims{Email: email, EmailVerified: true})
+	if err != nil {
+		slog.ErrorContext(ctx, "mcp admin check failed", "err", err)
+
+		return false
+	}
+
+	return ok
 }
 
 // registerAdminTools adds the admin tools to server. Without a terms service there is nothing to register.

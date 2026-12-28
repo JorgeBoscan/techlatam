@@ -215,7 +215,7 @@ describe("LocaleMenu", () => {
   it("a signed-in selection also reaches PATCH /v1/me/settings", async () => {
     const user = userEvent.setup();
     const client = new QueryClient();
-    client.setQueryData(keys.me.settings(), {
+    client.setQueryData(keys.me.session(), {
       id: "u1",
       email: "a@b.com",
       role: "user",
@@ -255,7 +255,7 @@ describe("useAdoptStoredLocaleOnSignIn, wired to useAccountLocale the way Locale
   it("signing in with no account locale adopts the stored choice, PATCHing exactly once", async () => {
     window.localStorage.setItem("tl.locale", "es");
     const client = new QueryClient();
-    client.setQueryData(keys.me.settings(), { id: "u1", email: "a@b.com", role: "user", theme: "system" });
+    client.setQueryData(keys.me.session(), { id: "u1", email: "a@b.com", role: "user", theme: "system" });
     const requestSpy = vi.spyOn(apiClient, "request");
     renderHook(
       () => {

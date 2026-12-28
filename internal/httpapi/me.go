@@ -6,6 +6,8 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -16,12 +18,15 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
+// requiredKeys are the top-level profile keys the required set reads: all the profile columns are cut down to.
+var requiredKeys = topLevelKeys(profile.RequiredPointers)
+
 // MeStore is what GET /v1/me reads, and the one write of the caller's own pause and resume (POST /v1/me/pause,
 // /v1/me/resume). *store.Queries implements it.
 type MeStore interface {
 	SetOwnStatus(ctx context.Context, arg store.SetOwnStatusParams) (string, error)
 	GetUserByID(ctx context.Context, id pgtype.UUID) (store.User, error)
-	GetProfile(ctx context.Context, userID pgtype.UUID) (store.GetProfileRow, error)
+	GetProfileFlags(ctx context.Context, arg store.GetProfileFlagsParams) (store.GetProfileFlagsRow, error)
 	WaitlistPosition(ctx context.Context, arg store.WaitlistPositionParams) (int32, error)
 	ListMyConsents(ctx context.Context, userID pgtype.UUID) ([]store.ListMyConsentsRow, error)
 }
@@ -79,15 +84,36 @@ func (s *Server) markAdmin(ctx context.Context, id auth.Identity, out *Session) 
 	out.AdminSecondFactor = state
 }
 
-func (s *Server) session(ctx context.Context, id auth.Identity) (Session, error) {
-	pgID := pgtype.UUID{Bytes: id.UserID, Valid: true}
+func topLevelKeys(pointers []string) []string {
+	var keys []string
 
-	u, err := s.me.GetUserByID(ctx, pgID)
+	for _, p := range pointers {
+		if k, _, _ := strings.Cut(strings.TrimPrefix(p, "/"), "/"); !slices.Contains(keys, k) {
+			keys = append(keys, k)
+		}
+	}
+
+	return keys
+}
+
+// callerRow is the caller's users row: the one sign-in already read for this request, else read now.
+func (s *Server) callerRow(ctx context.Context, id auth.Identity) (store.User, error) {
+	if u, ok := auth.UserFrom(ctx); ok && u.ID.Bytes == id.UserID {
+		return u, nil
+	}
+
+	return s.me.GetUserByID(ctx, pgtype.UUID{Bytes: id.UserID, Valid: true})
+}
+
+func (s *Server) session(ctx context.Context, id auth.Identity) (Session, error) {
+	u, err := s.callerRow(ctx, id)
 	if err != nil {
 		return Session{}, err
 	}
 
-	p, err := s.me.GetProfile(ctx, pgID)
+	p, err := s.me.GetProfileFlags(ctx, store.GetProfileFlagsParams{
+		UserID: pgtype.UUID{Bytes: id.UserID, Valid: true}, Keys: requiredKeys,
+	})
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return Session{}, err
 	}
@@ -118,9 +144,9 @@ func (s *Server) session(ctx context.Context, id auth.Identity) (Session, error)
 		out.WaitlistPosition = &place
 	}
 
-	out.Onboarding.HasProfile = filled(p.CvJson)
-	out.Onboarding.HasPreferences = filled(p.PrefsJson)
-	out.Onboarding.ProfileComplete = profile.Complete(p.CvJson, p.PrefsJson)
+	out.Onboarding.HasProfile = p.HasCv
+	out.Onboarding.HasPreferences = p.HasPrefs
+	out.Onboarding.ProfileComplete = profile.Complete(p.CvRequired, p.PrefsRequired)
 
 	if p.UserID.Valid { // a row exists; one saved before the column existed reads as the website form
 		src := string(profile.SourceForm)
@@ -132,11 +158,4 @@ func (s *Server) session(ctx context.Context, id auth.Identity) (Session, error)
 	}
 
 	return out, nil
-}
-
-// filled says whether a jsonb column holds anything beyond null or {}.
-func filled(b []byte) bool {
-	s := string(b)
-
-	return s != "" && s != "null" && s != "{}"
 }

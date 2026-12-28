@@ -43,7 +43,7 @@ func usageOptions(
 		return nil, fmt.Errorf("usage: %w", err)
 	}
 
-	counter := usage.NewCounter(q, excluded, logger)
+	counter := usage.NewBufferedCounter(q, excluded, logger, usage.FlushEvery)
 
 	cvStats, err := cvStatisticsOption(pool, src, excluded) // the same excluded accounts as the tabs
 	if err != nil {

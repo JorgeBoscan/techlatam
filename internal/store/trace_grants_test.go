@@ -216,3 +216,54 @@ func TestTraceBudget_AnErrorIsARefusal(t *testing.T) {
 		t.Error("the store recovered but the budget stayed refused")
 	}
 }
+
+// v1-76: a process takes roots in blocks (the first small, then 100), so a run of grants costs one query per block,
+// and the table never passes the cap: a block that does not fit is not taken, and the last roots go one at a time.
+func TestTraceBudget_BlocksCostOneQueryEachAndNeverPassTheCap(t *testing.T) {
+	pool := traceDB(t)
+	db := &countingDB{DBTX: pool}
+	b := store.NewTraceGrants(db, 135, fixedNow("2026-12-10T10:00:00Z"))
+
+	granted := 0
+
+	for range 200 {
+		if b.Grant(context.Background()) {
+			granted++
+		}
+	}
+
+	if granted != 135 || roots(t, pool) != 135 {
+		t.Errorf("granted %d, table has %d; want exactly the cap 135", granted, roots(t, pool))
+	}
+
+	// 10 (first block) + 100 (second) + 25 left one at a time + the refusal that found the cap, plus the block
+	// attempt that found less than a block left: 2 blocks, 1 failed block, 25 singles, 1 refusal.
+	if n := db.n.Load(); n != 2+1+25+1 {
+		t.Errorf("queries = %d, want 29", n)
+	}
+}
+
+// Two processes with blocks still share the one counter and still stop exactly at the cap.
+func TestTraceBudget_BlocksOfTwoProcessesStopAtTheCap(t *testing.T) {
+	pool := traceDB(t)
+	a := store.NewTraceGrants(pool, 250, fixedNow("2026-12-10T10:00:00Z"))
+	b := store.NewTraceGrants(pool, 250, fixedNow("2026-12-10T10:00:00Z"))
+
+	granted := 0
+
+	for range 200 {
+		for _, g := range []*store.TraceGrants{a, b} {
+			if g.Grant(context.Background()) {
+				granted++
+			}
+		}
+	}
+
+	if got := roots(t, pool); got != 250 || granted > 250 {
+		t.Errorf(
+			"table has %d, %d granted; the cap is 250 and blocks may leave some unused, never go over",
+			got,
+			granted,
+		)
+	}
+}

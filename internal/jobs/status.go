@@ -55,9 +55,7 @@ func (s *Service) SetStatus(ctx context.Context, userID, jobID uuid.UUID, status
 		return ErrInvalidReason
 	}
 
-	_, err := s.q.GetRankableJob(ctx, store.GetRankableJobParams{
-		UserID: pgtype.UUID{Bytes: userID, Valid: true}, ID: pgtype.UUID{Bytes: jobID, Valid: true},
-	})
+	_, err := s.q.GetRankableJobID(ctx, pgtype.UUID{Bytes: jobID, Valid: true})
 	if errors.Is(err, pgx.ErrNoRows) { // not a shared job: one of the caller's own added jobs, or nothing
 		return s.setAddedStatus(ctx, userID, jobID, status, reason)
 	}

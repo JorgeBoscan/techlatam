@@ -129,6 +129,13 @@ WHERE source = $1
   AND status = 'open'
 ORDER BY url;
 
+-- GetJobForUpsertByURL is GetJobByURL with only the columns an upsert decides on: the title, the summary, the
+-- application questions and the other text stay in the database (v1-76: an unchanged run read them for every job).
+-- name: GetJobForUpsertByURL :one
+SELECT id, company_id, source, url, content_hash, status, posted_at, skip_reason, settings_set_id
+FROM jobs
+WHERE url = $1;
+
 -- GetJobByURL reads one posting by its identity.
 -- name: GetJobByURL :one
 SELECT id, company_id, source, external_id, url, title, summary, content_hash,

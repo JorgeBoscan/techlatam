@@ -15,6 +15,21 @@ WHERE sqlc.narg('user_id')::uuid IS NULL
    )
 ON CONFLICT (date, metric) DO UPDATE SET value = metrics_daily.value + 1;
 
+-- name: IncrementCountersBatch :exec
+-- IncrementCounters for many requests at once (v1-76): the buffered counts of one process, each as (account or null,
+-- metric, count, UTC day of the request). An excluded account is left out in this same statement, by the list given
+-- now, exactly as IncrementCounters leaves it out; no account is stored, and one row per day and metric is added.
+INSERT INTO metrics_daily (date, metric, value)
+SELECT d.day, m.metric, sum(c.n)
+FROM unnest(@users::uuid[]) WITH ORDINALITY AS u(user_id, i)
+JOIN unnest(@metrics::text[]) WITH ORDINALITY AS m(metric, i) USING (i)
+JOIN unnest(@counts::int[]) WITH ORDINALITY AS c(n, i) USING (i)
+JOIN unnest(@days::date[]) WITH ORDINALITY AS d(day, i) USING (i)
+WHERE u.user_id IS NULL
+   OR NOT EXISTS (SELECT 1 FROM users WHERE id = u.user_id AND lower(email) = ANY(@excluded::text[]))
+GROUP BY d.day, m.metric
+ON CONFLICT (date, metric) DO UPDATE SET value = metrics_daily.value + EXCLUDED.value;
+
 -- name: UsageDailyCounts :many
 -- Per UTC day and kind, the number of rows of every account-based daily figure from since (its day is from_day).
 -- kinds: ai_runs, vote_ai, vote_algo, vote_same, reviews, job_reports, signups, jobs_closed, dau (any channel),

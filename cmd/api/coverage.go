@@ -13,7 +13,7 @@ import (
 // (coverage.Current and Marshal), kept in memory and cached at the edge for the configured times.
 func coverageOption(cfg *config.Config, base Base) httpapi.ServerOption {
 	build := func(ctx context.Context) ([]byte, error) {
-		f, err := coverage.Current(ctx, base.Queries, base.Settings, time.Now())
+		f, err := coverage.Current(ctx, base.Queries, activeSet{base.Source}, time.Now())
 		if err != nil {
 			return nil, err
 		}

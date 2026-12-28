@@ -5,7 +5,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { clearMockRouteFailure, resetMockState, setMockLatencyMs, setMockRouteFailure } from "@/lib/api-mock";
+import { resetMockState, setMockLatencyMs } from "@/lib/api-mock";
 import { keys } from "@/lib/queries/keys";
 
 import {
@@ -171,9 +171,9 @@ describe("useAccountTheme", () => {
     }).not.toThrow();
   });
 
-  it("surfaces the account's theme from a pre-populated settings cache entry, not a default", async () => {
+  it("surfaces the account's theme from a cached session (GET /v1/me), not a default", async () => {
     const client = new QueryClient();
-    client.setQueryData(keys.me.settings(), { id: "u1", email: "a@b.com", role: "user", locale: "en", theme: "dark" });
+    client.setQueryData(keys.me.session(), { id: "u1", email: "a@b.com", role: "user", locale: "en", theme: "dark" });
     const { result } = renderAccountTheme(client);
     await waitFor(() => {
       expect(result.current.accountTheme).toBe("dark");
@@ -182,7 +182,7 @@ describe("useAccountTheme", () => {
 
   it("a present account theme, however resolved, never allows adoption (canAdopt stays false) — this is the mechanism theme-menu.tsx's useAccountThemeSync relies on to correct the visible theme instead of adopting", async () => {
     const client = new QueryClient();
-    client.setQueryData(keys.me.settings(), { id: "u1", email: "a@b.com", role: "user", locale: "en", theme: "dark" });
+    client.setQueryData(keys.me.session(), { id: "u1", email: "a@b.com", role: "user", locale: "en", theme: "dark" });
     const { result } = renderAccountTheme(client);
     await waitFor(() => {
       expect(result.current.accountTheme).toBe("dark");
@@ -194,35 +194,36 @@ describe("useAccountTheme", () => {
   // real account value, not an absent one.
   it("an unsupported account theme falls through to undefined for display", async () => {
     const client = new QueryClient();
-    client.setQueryData(keys.me.settings(), { id: "u1", email: "a@b.com", role: "user", locale: "en", theme: "sepia" });
+    client.setQueryData(keys.me.session(), { id: "u1", email: "a@b.com", role: "user", locale: "en", theme: "sepia" });
     const { result } = renderAccountTheme(client);
     await waitFor(() => {
-      expect(client.getQueryState(keys.me.settings())?.status).toBe("success");
+      expect(client.getQueryState(keys.me.session())?.status).toBe("success");
     });
     expect(result.current.accountTheme).toBeUndefined();
   });
 
   it("an unsupported account theme, despite a successful read, never allows adoption", async () => {
     const client = new QueryClient();
-    client.setQueryData(keys.me.settings(), { id: "u1", email: "a@b.com", role: "user", locale: "en", theme: "sepia" });
+    client.setQueryData(keys.me.session(), { id: "u1", email: "a@b.com", role: "user", locale: "en", theme: "sepia" });
     const { result } = renderAccountTheme(client);
     await waitFor(() => {
-      expect(client.getQueryState(keys.me.settings())?.status).toBe("success");
+      expect(client.getQueryState(keys.me.session())?.status).toBe("success");
     });
     expect(result.current.canAdopt).toBe(false);
   });
 
   // Review cycle 1, finding 1's reproduction, mirroring locale-env.test.ts.
-  it("on a failed account read, the query settles to error and canAdopt stays false, never true", async () => {
-    setMockRouteFailure("GET /v1/me/settings", { status: 503 });
+  it("on a failed session read, the query settles to error and canAdopt stays false, never true", async () => {
     const client = new QueryClient();
     const { result } = renderAccountTheme(client);
+    await client
+      .query({ queryKey: keys.me.session(), queryFn: () => Promise.reject(new Error("503")), retry: false })
+      .catch(() => undefined);
     await waitFor(() => {
-      expect(client.getQueryState(keys.me.settings())?.status).toBe("error");
+      expect(client.getQueryState(keys.me.session())?.status).toBe("error");
     });
     expect(result.current.accountTheme).toBeUndefined();
     expect(result.current.canAdopt).toBe(false);
-    clearMockRouteFailure("GET /v1/me/settings");
   });
 
   // Paired positive case: a genuinely absent theme field (unreachable
@@ -231,30 +232,37 @@ describe("useAccountTheme", () => {
   // DOES allow adoption.
   it("a genuinely absent theme field on a successful read allows adoption", async () => {
     const client = new QueryClient();
-    client.setQueryData(keys.me.settings(), { id: "u1", email: "a@b.com", role: "user", locale: "en" });
+    client.setQueryData(keys.me.session(), { id: "u1", email: "a@b.com", role: "user", locale: "en" });
     const { result } = renderAccountTheme(client);
     await waitFor(() => {
       expect(result.current.canAdopt).toBe(true);
     });
   });
 
-  it("writeAccountTheme PATCHes /v1/me/settings and both the settings and shared session caches reflect the new value", async () => {
+  it("writeAccountTheme PATCHes /v1/me/settings and the session cache reflects the new value", async () => {
     const client = new QueryClient();
     const { result } = renderAccountTheme(client);
     result.current.writeAccountTheme("dark");
     await waitFor(() => {
       expect(client.getQueryData<{ theme?: ThemePreference }>(keys.me.session())?.theme).toBe("dark");
     });
-    expect(client.getQueryData<{ theme?: ThemePreference }>(keys.me.settings())?.theme).toBe("dark");
   });
 
-  // Review cycle 1, finding 2's reproduction, mirroring locale-env.test.ts.
-  it("reading the account's theme never touches the shared session cache entry", async () => {
+  // v1-76: the hook only observes the session entry: no `GET /v1/me/settings`, and no request of its own at all (a
+  // read before the sign-in is restored went out without a token, got a 401 and cost a second token request).
+  it("sends no request of its own, and follows the session entry once the session provider fills it", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
     const client = new QueryClient();
-    renderAccountTheme(client);
+    const { result } = renderAccountTheme(client);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(client.getQueryState(["me", "settings"])).toBeUndefined();
+    expect(result.current.canAdopt).toBe(false);
+    client.setQueryData(keys.me.session(), { id: "u1", email: "a@b.com", role: "user", locale: "en", theme: "dark" });
     await waitFor(() => {
-      expect(client.getQueryState(keys.me.settings())?.status).not.toBe("pending");
+      expect(result.current.accountTheme).toBe("dark");
     });
-    expect(client.getQueryState(keys.me.session())).toBeUndefined();
+    vi.unstubAllGlobals();
   });
 });

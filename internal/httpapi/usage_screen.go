@@ -41,6 +41,11 @@ func (s *Server) ReportUsageScreen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.screens.Add(r.Context(), id.UserID, usage.ScreenKey(string(body.Screen)))
+	// One counter write for the request: the screen's key rides on the request counter's own write. With no request
+	// counter around (no note on the context) the screen is counted here.
+	if key := usage.ScreenKey(string(body.Screen)); !usage.NoteKey(r.Context(), key) {
+		s.screens.Add(r.Context(), id.UserID, key)
+	}
+
 	w.WriteHeader(http.StatusNoContent)
 }

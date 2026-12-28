@@ -12,6 +12,7 @@ import (
 
 	"github.com/JorgeBoscan/techlatam/internal/account"
 	"github.com/JorgeBoscan/techlatam/internal/auth"
+	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
 // maxSettingsBody caps the settings request: two short words.
@@ -24,7 +25,7 @@ const retryAfterSeconds = "5"
 type AccountService interface {
 	Delete(ctx context.Context, id auth.Identity) error
 	Export(ctx context.Context, userID uuid.UUID) ([]byte, error)
-	UpdateSettings(ctx context.Context, userID uuid.UUID, locale, theme *string) error
+	UpdateSettings(ctx context.Context, userID uuid.UUID, locale, theme *string) (store.User, error)
 }
 
 // DeleteMe deletes the caller's account and sign-in identity. Session only: a personal token cannot delete the
@@ -132,12 +133,16 @@ func (s *Server) PatchMySettings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if locale != nil || theme != nil {
-		if err := s.account.UpdateSettings(r.Context(), id.UserID, locale, theme); err != nil {
+		u, err := s.account.UpdateSettings(r.Context(), id.UserID, locale, theme)
+		if err != nil {
 			slog.ErrorContext(r.Context(), "update settings failed", "err", err)
 			writeError(w, http.StatusInternalServerError, "internal", "Something went wrong.")
 
 			return
 		}
+
+		// The answer is the session, built from the row the update returned instead of one more read.
+		r = r.WithContext(auth.WithUser(r.Context(), u))
 	}
 
 	s.GetMe(w, r)

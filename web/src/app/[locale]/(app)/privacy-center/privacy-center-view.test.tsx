@@ -89,6 +89,18 @@ describe("AI run consent and contact details on this device (v0-42)", () => {
 });
 
 describe("PrivacyCenterView (v1-33)", () => {
+  // v1-76: the card passes each consent state to its row, so a page load reads each state once, not twice.
+  it("reads each consent state once on page load", async () => {
+    const spy = vi.spyOn(mockTransport, "request");
+    renderPage();
+    await screen.findByRole("switch", { name: "CV statistics" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const reads = spy.mock.calls.map(([path, method]) => `${method.toUpperCase()} ${path}`);
+    for (const path of ["/v1/ai-run", "/v1/tailor", "/v1/cv-statistics/consent"]) {
+      expect(reads.filter((read) => read === `GET ${path}`)).toHaveLength(1);
+    }
+  });
+
   it("lists the cards in the design's order, with the page title and intro", async () => {
     renderPage();
     await screen.findByRole("heading", { name: "Consents" });
